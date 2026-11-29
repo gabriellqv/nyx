@@ -3,13 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "prisma generate && tsc",
+    "build": "prisma generate && tsc -p tsconfig.build.json",
     "dev": "nest start --watch",
     "start": "node dist/main.js",
     "test": "jest --runInBand",
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev"
+    "prisma:migrate": "prisma migrate dev",
+    "admin:create": "node --env-file-if-exists=../../.env scripts/create-admin.mts",
+    "seed": "node --env-file-if-exists=../../.env scripts/seed.mts"
+  },
+  "prisma": {
+    "seed": "node --env-file-if-exists=../../.env scripts/seed.mts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.11",
@@ -27,7 +32,7 @@
     "passport-jwt": "^4.0.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.5",

@@ -1,45 +1,61 @@
 # syntax=docker/dockerfile:1.7
+
+# ---------------------------------------------------------------------------
+# Base: Node.js with pnpm.
+# ---------------------------------------------------------------------------
 FROM node:22-alpine AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 RUN corepack enable && corepack prepare pnpm@12.18.0 --activate
-
-FROM base AS dependencies
 WORKDIR /app
+
+# ---------------------------------------------------------------------------
+# Builder: installs the web workspace and builds a standalone Next.js server.
+# ---------------------------------------------------------------------------
+FROM base AS builder
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/contracts/package.json ./packages/contracts/
-COPY apps/api/package.json ./apps/api/
 COPY apps/web/package.json ./apps/web/
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+  pnpm install --frozen-lockfile --filter @nyx/web...
 
-FROM dependencies AS builder
-WORKDIR /app
 COPY tsconfig.base.json ./
 COPY packages/contracts ./packages/contracts
 COPY apps/web ./apps/web
-RUN mkdir -p apps/web/public
-RUN pnpm --filter @nyx/contracts build
-RUN pnpm --filter @nyx/web build
 
+# NEXT_PUBLIC_* values are inlined into the browser bundle at build time, so the API address
+# must be known here. Setting it on the running container has no effect.
+ARG NEXT_PUBLIC_API_URL=http://localhost:3000
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV NEXT_TELEMETRY_DISABLED=1
+
+# The build runs without network access, so it cannot depend on external services such as font CDNs.
+RUN --network=none mkdir -p apps/web/public \
+  && pnpm --filter @nyx/contracts build \
+  && pnpm --filter @nyx/web exec next build
+
+# ---------------------------------------------------------------------------
+# Runner: standalone server output, running as a non-root user.
+# ---------------------------------------------------------------------------
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3001
 ENV HOSTNAME="0.0.0.0"
 
-# Security hardening: Create non-root system group and user
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 
-COPY --from=builder /app/apps/web/public ./apps/web/public
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/public ./apps/web/public
 
 USER nextjs
 
 EXPOSE 3001
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:3001/ || exit 1
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:3001/ || exit 1
 
 CMD ["node", "apps/web/server.js"]

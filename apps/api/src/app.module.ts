@@ -15,9 +15,13 @@ import { OutboxModule } from './modules/outbox/outbox.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { ReconciliationModule } from './modules/reconciliation/reconciliation.module';
 import { PaymentsModule } from './modules/payments/payments.module';
+import { CardsModule } from './modules/cards/cards.module';
+import { PixModule } from './modules/pix/pix.module';
 import { ObservabilityModule } from './modules/observability/observability.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { ObservabilityMiddleware } from './modules/observability/observability.middleware';
+import { JwtAuthGuard } from './modules/auth/infrastructure/guards/jwt-auth.guard';
+import { RolesGuard } from './modules/auth/infrastructure/guards/roles.guard';
 
 /**
  * Root application module orchestrating domain modules and core infrastructure.
@@ -26,6 +30,7 @@ import { ObservabilityMiddleware } from './modules/observability/observability.m
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: ['.env', '../../.env', '../.env'],
       validate: validateEnvironment,
     }),
     ThrottlerModule.forRoot([
@@ -45,6 +50,8 @@ import { ObservabilityMiddleware } from './modules/observability/observability.m
     AccountsModule,
     TransfersModule,
     PaymentsModule,
+    CardsModule,
+    PixModule,
     WebhooksModule,
     ReconciliationModule,
   ],
@@ -52,6 +59,14 @@ import { ObservabilityMiddleware } from './modules/observability/observability.m
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
     },
   ],
 })

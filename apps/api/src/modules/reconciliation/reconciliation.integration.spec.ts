@@ -5,10 +5,12 @@ import { randomUUID } from 'node:crypto';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { AllExceptionsFilter } from '../../common/filters/http-exception.filter';
+import { createTestAccessToken } from '../../testing/auth-test-helper';
 
 describe('Reconciliation Module Integration Tests', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let auditorToken: string;
   let customerId: string;
   let accountAId: string;
   let accountBId: string;
@@ -23,6 +25,7 @@ describe('Reconciliation Module Integration Tests', () => {
     await app.init();
 
     prisma = app.get(PrismaService);
+    auditorToken = await createTestAccessToken(app, { role: 'auditor' });
   });
 
   afterAll(async () => {
@@ -36,8 +39,9 @@ describe('Reconciliation Module Integration Tests', () => {
     await prisma.outboxEvent.deleteMany();
     await prisma.payment.deleteMany();
     await prisma.auditLog.deleteMany();
-    await prisma.ledgerEntry.deleteMany();
-    await prisma.ledgerTransaction.deleteMany();
+    await prisma.$executeRaw`TRUNCATE TABLE "card_transactions", "cards", "pix_keys", "ledger_entries", "ledger_transactions"`;
+    await prisma.transferReversal.deleteMany();
+    await prisma.deposit.deleteMany();
     await prisma.transfer.deleteMany();
     await prisma.account.deleteMany();
     await prisma.customer.deleteMany();
@@ -68,6 +72,18 @@ describe('Reconciliation Module Integration Tests', () => {
       },
     });
 
+    const openingFunds = await prisma.ledgerAccount.upsert({
+      where: { code_currency: { code: 'opening-funds', currency: 'USD' } },
+      create: {
+        id: randomUUID(),
+        code: 'opening-funds',
+        name: 'Opening funds clearing',
+        currency: 'USD',
+        accountType: 'asset',
+      },
+      update: {},
+    });
+
     await prisma.ledgerTransaction.create({
       data: {
         id: randomUUID(),
@@ -78,11 +94,19 @@ describe('Reconciliation Module Integration Tests', () => {
           create: [
             {
               id: randomUUID(),
+              ledgerAccountId: openingFunds.id,
+              entryType: 'debit',
+              amount: 10000n,
+              currency: 'USD',
+              sequenceNumber: 1,
+            },
+            {
+              id: randomUUID(),
               accountId: accountAId,
               entryType: 'credit',
               amount: 10000n,
               currency: 'USD',
-              sequenceNumber: 1,
+              sequenceNumber: 2,
             },
           ],
         },
@@ -107,6 +131,7 @@ describe('Reconciliation Module Integration Tests', () => {
       // Execute a transfer from A to B (2,000 cents)
       await request(app.getHttpServer())
         .post('/transfers')
+        .set('Authorization', `Bearer ${await createTestAccessToken(app, { role: 'admin' })}`)
         .send({
           idempotencyKey: randomUUID(),
           sourceAccountId: accountAId,
@@ -119,6 +144,7 @@ describe('Reconciliation Module Integration Tests', () => {
       // Run reconciliation
       const res = await request(app.getHttpServer())
         .post('/reconciliation/run')
+        .set('Authorization', `Bearer ${auditorToken}`)
         .send({})
         .expect(200);
 
@@ -132,9 +158,9 @@ describe('Reconciliation Module Integration Tests', () => {
         (d: { accountId: string }) => d.accountId === accountAId,
       );
       expect(detailA).toBeDefined();
-      expect(detailA.accountBalance).toBe(8000);
-      expect(detailA.ledgerBalance).toBe(8000);
-      expect(detailA.discrepancy).toBe(0);
+      expect(detailA.accountBalance).toBe('8000');
+      expect(detailA.ledgerBalance).toBe('8000');
+      expect(detailA.discrepancy).toBe('0');
       expect(detailA.isBalanced).toBe(true);
 
       // Account B: 0 opening + 2,000 credit = 2,000
@@ -142,9 +168,9 @@ describe('Reconciliation Module Integration Tests', () => {
         (d: { accountId: string }) => d.accountId === accountBId,
       );
       expect(detailB).toBeDefined();
-      expect(detailB.accountBalance).toBe(2000);
-      expect(detailB.ledgerBalance).toBe(2000);
-      expect(detailB.discrepancy).toBe(0);
+      expect(detailB.accountBalance).toBe('2000');
+      expect(detailB.ledgerBalance).toBe('2000');
+      expect(detailB.discrepancy).toBe('0');
       expect(detailB.isBalanced).toBe(true);
 
       // Verify audit log and reconciliation log in database
@@ -161,9 +187,15 @@ describe('Reconciliation Module Integration Tests', () => {
     });
 
     it('should support querying reconciliation history', async () => {
-      await request(app.getHttpServer()).post('/reconciliation/run').send({});
+      await request(app.getHttpServer())
+        .post('/reconciliation/run')
+        .set('Authorization', `Bearer ${auditorToken}`)
+        .send({});
 
-      const res = await request(app.getHttpServer()).get('/reconciliation/history').expect(200);
+      const res = await request(app.getHttpServer())
+        .get('/reconciliation/history')
+        .set('Authorization', `Bearer ${auditorToken}`)
+        .expect(200);
 
       expect(res.body.length).toBeGreaterThanOrEqual(1);
       expect(res.body[0]?.status).toBe('balanced');
@@ -181,6 +213,7 @@ describe('Reconciliation Module Integration Tests', () => {
       // Run reconciliation
       const res = await request(app.getHttpServer())
         .post('/reconciliation/run')
+        .set('Authorization', `Bearer ${auditorToken}`)
         .send({})
         .expect(200);
 
@@ -193,9 +226,9 @@ describe('Reconciliation Module Integration Tests', () => {
       );
       expect(detailA).toBeDefined();
       expect(detailA.isBalanced).toBe(false);
-      expect(detailA.accountBalance).toBe(99999);
-      expect(detailA.ledgerBalance).toBe(10000);
-      expect(detailA.discrepancy).toBe(89999);
+      expect(detailA.accountBalance).toBe('99999');
+      expect(detailA.ledgerBalance).toBe('10000');
+      expect(detailA.discrepancy).toBe('89999');
     });
   });
 });
