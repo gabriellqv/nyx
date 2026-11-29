@@ -117,3 +117,13 @@ jobs:
         run: pnpm build
         env:
           NODE_ENV: production
+
+  containers:
+    name: Container Images
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build images and smoke test the production stack
+        run: bash infrastructure/scripts/smoke-test-containers.sh

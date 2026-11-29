@@ -1,7 +1,17 @@
-node_modules
+# Dependencies and build output are produced inside the image, never copied from the host.
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+
+# Secrets and local state must never reach the build context.
+**/.env
+**/.env.*
+!**/.env.example
+
 .git
 .github
-dist
-.next
-*.log
-coverage
+.husky
+infrastructure/terraform
