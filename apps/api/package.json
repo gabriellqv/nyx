@@ -10,7 +10,11 @@
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "admin:create": "node --env-file-if-exists=../../.env scripts/create-admin.mts"
+    "admin:create": "node --env-file-if-exists=../../.env scripts/create-admin.mts",
+    "seed": "node --env-file-if-exists=../../.env scripts/seed.mts"
+  },
+  "prisma": {
+    "seed": "node --env-file-if-exists=../../.env scripts/seed.mts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.11",

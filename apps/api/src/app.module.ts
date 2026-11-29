@@ -15,6 +15,8 @@ import { OutboxModule } from './modules/outbox/outbox.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { ReconciliationModule } from './modules/reconciliation/reconciliation.module';
 import { PaymentsModule } from './modules/payments/payments.module';
+import { CardsModule } from './modules/cards/cards.module';
+import { PixModule } from './modules/pix/pix.module';
 import { ObservabilityModule } from './modules/observability/observability.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { ObservabilityMiddleware } from './modules/observability/observability.middleware';
@@ -28,6 +30,7 @@ import { RolesGuard } from './modules/auth/infrastructure/guards/roles.guard';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: ['.env', '../../.env', '../.env'],
       validate: validateEnvironment,
     }),
     ThrottlerModule.forRoot([
@@ -47,6 +50,8 @@ import { RolesGuard } from './modules/auth/infrastructure/guards/roles.guard';
     AccountsModule,
     TransfersModule,
     PaymentsModule,
+    CardsModule,
+    PixModule,
     WebhooksModule,
     ReconciliationModule,
   ],

@@ -48,6 +48,8 @@ model Account {
   outgoingTransfers Transfer[]     @relation("SourceAccount")
   incomingTransfers Transfer[]     @relation("DestinationAccount")
   payments          Payment[]
+  cards             Card[]
+  pixKeys           PixKey[]
 
   @@index([customerId, createdAt, id])
   @@index([createdAt, id])
@@ -62,7 +64,8 @@ model LedgerTransaction {
   referenceId   String?       @map("reference_id")
   createdAt     DateTime      @default(now()) @map("created_at")
 
-  entries       LedgerEntry[]
+  entries         LedgerEntry[]
+  cardTransaction CardTransaction?
 
   @@index([referenceType, referenceId])
   @@map("ledger_transactions")
@@ -282,4 +285,66 @@ model ReconciliationLog {
 
   @@index([status])
   @@map("reconciliation_logs")
+}
+
+model Card {
+  id                String            @id @default(uuid())
+  accountId         String            @map("account_id")
+  cardNumberMasked  String            @map("card_number_masked")
+  cardToken         String            @unique @map("card_token")
+  holderName        String            @map("holder_name")
+  expirationDate    String            @map("expiration_date")
+  type              String            @default("virtual")
+  status            String            @default("active")
+  blockedBy         String?           @map("blocked_by")
+  cvvFailedAttempts Int               @default(0) @map("cvv_failed_attempts")
+  dailyLimit        BigInt            @default(500000) @map("daily_limit")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+
+  account           Account           @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  transactions      CardTransaction[]
+
+  @@index([accountId, status])
+  @@map("cards")
+}
+
+model CardTransaction {
+  id                  String             @id @default(uuid())
+  cardId              String             @map("card_id")
+  idempotencyKey      String             @map("idempotency_key")
+  requestHash         String             @map("request_hash")
+  amount              BigInt
+  currency            String             @db.VarChar(3)
+  merchantName        String             @map("merchant_name")
+  merchantCategory    String             @map("merchant_category")
+  status              String
+  declineReason       String?            @map("decline_reason")
+  ledgerTransactionId String?            @unique @map("ledger_transaction_id")
+  createdAt           DateTime           @default(now()) @map("created_at")
+
+  card                Card               @relation(fields: [cardId], references: [id], onDelete: Restrict)
+  ledgerTransaction   LedgerTransaction? @relation(fields: [ledgerTransactionId], references: [id], onDelete: Restrict)
+
+  @@unique([cardId, idempotencyKey])
+  @@index([cardId, status, createdAt])
+  @@map("card_transactions")
+}
+
+model PixKey {
+  id                    String    @id @default(uuid())
+  accountId             String    @map("account_id")
+  keyType               String    @map("key_type")
+  keyValue              String    @unique @map("key_value")
+  status                String    @default("active")
+  verificationCodeHash  String?   @map("verification_code_hash")
+  verificationExpiresAt DateTime? @map("verification_expires_at")
+  verificationAttempts  Int       @default(0) @map("verification_attempts")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  account               Account   @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([accountId, status])
+  @@map("pix_keys")
 }

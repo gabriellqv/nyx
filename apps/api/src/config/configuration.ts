@@ -16,6 +16,10 @@ export const environmentSchema = z
       .string()
       .regex(/^[a-fA-F0-9]{64}$/)
       .optional(),
+    CARD_VERIFICATION_KEY: z
+      .string()
+      .regex(/^[a-fA-F0-9]{64}$/)
+      .optional(),
   })
   .superRefine((config, context) => {
     if (config.NODE_ENV === 'production' && !config.JWT_SECRET) {
@@ -30,6 +34,13 @@ export const environmentSchema = z
         code: z.ZodIssueCode.custom,
         path: ['WEBHOOK_SECRET_ENCRYPTION_KEY'],
         message: 'WEBHOOK_SECRET_ENCRYPTION_KEY is required in production',
+      });
+    }
+    if (config.NODE_ENV === 'production' && !config.CARD_VERIFICATION_KEY) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['CARD_VERIFICATION_KEY'],
+        message: 'CARD_VERIFICATION_KEY is required in production',
       });
     }
   });

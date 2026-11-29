@@ -27,8 +27,20 @@ describe('Environment configuration', () => {
         DATABASE_URL: databaseUrl,
         JWT_SECRET: 'a-production-secret-with-at-least-32-characters',
         WEBHOOK_SECRET_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('hex'),
+        CARD_VERIFICATION_KEY: Buffer.alloc(32, 2).toString('hex'),
       }),
     ).not.toThrow();
+  });
+
+  it('should require a card verification key in production', () => {
+    expect(() =>
+      validateEnvironment({
+        NODE_ENV: 'production',
+        DATABASE_URL: databaseUrl,
+        JWT_SECRET: 'a-production-secret-with-at-least-32-characters',
+        WEBHOOK_SECRET_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('hex'),
+      }),
+    ).toThrow('CARD_VERIFICATION_KEY');
   });
 
   it('should require a valid webhook secret encryption key in production', () => {
