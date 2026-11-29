@@ -15,6 +15,7 @@ export const ptBR: TranslationDictionary = {
     signIn: 'Entrar',
     signingIn: 'Entrando...',
     invalidCredentials: 'E-mail ou senha inválidos',
+    tooManyAttempts: 'Muitas tentativas. Aguarde um minuto e tente novamente.',
     signOut: 'Sair',
     apiOfflineWarning:
       'Servidor da API (http://localhost:3001) desconectado. Certifique-se de iniciar o backend.',

@@ -283,17 +283,17 @@ describe('Auth, Security, and Audit Integration Tests', () => {
         },
       });
 
-      tokenUserA = createTestAccessToken(app, {
+      tokenUserA = await createTestAccessToken(app, {
         role: 'user',
         customerId: customerAId,
       });
 
-      tokenUserB = createTestAccessToken(app, {
+      tokenUserB = await createTestAccessToken(app, {
         role: 'user',
         customerId: customerBId,
       });
 
-      tokenAdmin = createTestAccessToken(app, {
+      tokenAdmin = await createTestAccessToken(app, {
         role: 'admin',
       });
     });
@@ -376,7 +376,7 @@ describe('Auth, Security, and Audit Integration Tests', () => {
     });
 
     it('should reject financial operations for a user without a customer association', async () => {
-      const tokenWithoutCustomer = createTestAccessToken(app, { role: 'user' });
+      const tokenWithoutCustomer = await createTestAccessToken(app, { role: 'user' });
 
       await request(app.getHttpServer())
         .post('/transfers')
@@ -516,7 +516,7 @@ describe('Auth, Security, and Audit Integration Tests', () => {
     });
 
     it('should allow auditors to read accounts without granting write access', async () => {
-      const auditorToken = createTestAccessToken(app, { role: 'auditor' });
+      const auditorToken = await createTestAccessToken(app, { role: 'auditor' });
 
       const accounts = await request(app.getHttpServer())
         .get('/accounts')
@@ -569,7 +569,7 @@ describe('Auth, Security, and Audit Integration Tests', () => {
 
   describe('5. Immutable Audit Trail Persistence', () => {
     it('should record audit logs when creating accounts, depositing funds, and executing transfers', async () => {
-      const tokenAdmin = createTestAccessToken(app, { role: 'admin' });
+      const tokenAdmin = await createTestAccessToken(app, { role: 'admin' });
       const custId = randomUUID();
       await prisma.customer.create({
         data: {

@@ -20,6 +20,18 @@ describe('Environment configuration', () => {
     ).toThrow('JWT_SECRET');
   });
 
+  it('should require a JWT secret in development', () => {
+    expect(() => validateEnvironment({ DATABASE_URL: databaseUrl })).toThrow('JWT_SECRET');
+  });
+
+  it('should generate a random JWT secret per process in the test environment', () => {
+    const first = validateEnvironment({ NODE_ENV: 'test', DATABASE_URL: databaseUrl });
+    const second = validateEnvironment({ NODE_ENV: 'test', DATABASE_URL: databaseUrl });
+
+    expect(first.JWT_SECRET).toMatch(/^[a-f0-9]{64}$/);
+    expect(first.JWT_SECRET).not.toBe(second.JWT_SECRET);
+  });
+
   it('should accept a strong JWT secret in production', () => {
     expect(() =>
       validateEnvironment({

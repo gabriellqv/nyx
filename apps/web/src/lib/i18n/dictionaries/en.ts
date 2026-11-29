@@ -15,6 +15,7 @@ export const en: TranslationDictionary = {
     signIn: 'Sign in',
     signingIn: 'Signing in...',
     invalidCredentials: 'Invalid email or password',
+    tooManyAttempts: 'Too many attempts. Wait a minute and try again.',
     signOut: 'Sign out',
     apiOfflineWarning:
       'API server (http://localhost:3001) unreachable. Make sure the backend is running.',

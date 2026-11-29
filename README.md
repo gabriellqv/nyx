@@ -87,7 +87,7 @@ nyx/
 │   │       └── modules/
 │   │           ├── accounts/       # account lifecycle and balances
 │   │           ├── audit/          # append-only audit trail
-│   │           ├── auth/           # JWT auth and role guards
+│   │           ├── auth/           # sessions, token rotation, and role guards
 │   │           ├── cards/          # debit cards and purchase authorization
 │   │           ├── customers/      # customer profiles
 │   │           ├── health/         # liveness and readiness
@@ -119,8 +119,12 @@ nyx/
 
 ## Security
 
-- JWT authentication with role claims and three roles: `admin`, `user`, `auditor`.
-- Authentication is required by default. Health checks, metrics, login, and public registration are the explicit public routes.
+- Three roles: `admin`, `user`, `auditor`. Access tokens are HS256 JWTs bound to an issuer and audience, valid for 15 minutes, and carry only the user id and a token version. Role and customer ownership are loaded from the database on every request, so a role change or a deleted user takes effect immediately.
+- Sessions continue through refresh tokens kept in an `httpOnly`, `SameSite=Strict` cookie scoped to `/auth`. Only a SHA-256 hash of each refresh token is stored. Every refresh rotates the token; presenting a token that was already rotated revokes the whole session and is recorded in the audit log. Sessions end after 30 days regardless of activity.
+- `POST /auth/logout` ends the current session and `POST /auth/logout-all` ends every session and invalidates all access tokens issued so far.
+- Five wrong passwords lock the account for 15 minutes. A locked account gets the same response as wrong credentials, unknown emails take as long to reject as known ones, and the login and registration routes have their own rate limits. Passwords are hashed with bcrypt at cost 12, and older hashes are upgraded on the next successful login.
+- `JWT_SECRET` is required in every environment except tests, which generate a random secret per process. There is no built-in fallback key.
+- Authentication is required by default. Health checks, metrics, login, refresh, logout, and public registration are the explicit public routes.
 - Public registration always creates an unprivileged user without customer ownership. The initial administrator is provisioned through the local administration command.
 - Webhook secrets are encrypted at rest with AES-256-GCM. Production requires a separately managed `WEBHOOK_SECRET_ENCRYPTION_KEY`.
 - Card security codes are derived from `CARD_VERIFICATION_KEY`, which production requires. Full card numbers and security codes are never stored.
@@ -129,7 +133,7 @@ nyx/
 - Transfers check that the caller owns or is authorized over the source account.
 - Financial operation audit records include the actor, client IP, correlation ID, and operation details. They commit in the same database transaction as the financial posting. The audit table is not backed by external WORM storage.
 - Outgoing webhooks carry an `X-Nyx-Signature` HMAC-SHA256 over a timestamped body, so consumers can reject tampered or replayed requests.
-- Helmet headers, strict CORS, and global rate limiting.
+- Helmet headers, strict CORS, and global rate limiting. Behind a load balancer, set `TRUST_PROXY` to the number of proxies so rate limits and audit records use the client address.
 
 This is application-level security. It is not a compliance implementation, and there is no PCI scope anywhere in the project: cards are simulated and never touch a card network.
 
@@ -217,6 +221,7 @@ Worth being explicit about, because the gaps are part of the project:
 - The outbox dispatcher is a polling worker. At real volume this becomes a queue or a CDC pipeline.
 - Terraform is a partial infrastructure blueprint and has not been applied to AWS.
 - CI does not deploy staging or production workloads; published container images are artifacts only.
+- Refresh token reuse detection has no grace period: two browser tabs refreshing the same session at the same moment end it, and the user signs in again. There is no multi-factor authentication yet.
 - Metrics and rate limiting are basic. There is no tracing, no alerting, no dashboards.
 - No card network integration, no PCI scope, no regulatory reporting. Card purchases settle immediately; there is no separate authorization hold, capture, or chargeback flow.
 - Pix is internal to NYX: there is no connection to the central bank directory or settlement system, and phone verification codes are not delivered by SMS.

@@ -25,7 +25,7 @@ describe('Reconciliation Module Integration Tests', () => {
     await app.init();
 
     prisma = app.get(PrismaService);
-    auditorToken = createTestAccessToken(app, { role: 'auditor' });
+    auditorToken = await createTestAccessToken(app, { role: 'auditor' });
   });
 
   afterAll(async () => {
@@ -131,7 +131,7 @@ describe('Reconciliation Module Integration Tests', () => {
       // Execute a transfer from A to B (2,000 cents)
       await request(app.getHttpServer())
         .post('/transfers')
-        .set('Authorization', `Bearer ${createTestAccessToken(app, { role: 'admin' })}`)
+        .set('Authorization', `Bearer ${await createTestAccessToken(app, { role: 'admin' })}`)
         .send({
           idempotencyKey: randomUUID(),
           sourceAccountId: accountAId,

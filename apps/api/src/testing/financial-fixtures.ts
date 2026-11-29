@@ -14,6 +14,7 @@ export async function resetFinancialData(prisma: PrismaService): Promise<void> {
   await prisma.payment.deleteMany();
   await prisma.transfer.deleteMany();
   await prisma.account.deleteMany();
+  await prisma.user.deleteMany();
   await prisma.customer.deleteMany();
 }
 
