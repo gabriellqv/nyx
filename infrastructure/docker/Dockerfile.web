@@ -29,7 +29,8 @@ ARG NEXT_PUBLIC_API_URL=http://localhost:3000
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 
-RUN mkdir -p apps/web/public \
+# The build runs without network access, so it cannot depend on external services such as font CDNs.
+RUN --network=none mkdir -p apps/web/public \
   && pnpm --filter @nyx/contracts build \
   && pnpm --filter @nyx/web exec next build
 
