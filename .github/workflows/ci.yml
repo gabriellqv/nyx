@@ -76,6 +76,7 @@ jobs:
           export DATABASE_URL="postgresql://nyx_prod_user:${POSTGRES_PASSWORD}@postgres:5432/nyx_prod?schema=public"
           export JWT_SECRET="$(openssl rand -hex 32)"
           export WEBHOOK_SECRET_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+          export CARD_VERIFICATION_KEY="$(openssl rand -hex 32)"
           docker compose -f docker-compose.prod.yml config --quiet
 
       - name: Generate Prisma client

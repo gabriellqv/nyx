@@ -25,6 +25,6 @@ import { AuthModule } from '../auth/auth.module';
     ListTransfersUseCase,
     ReverseTransferUseCase,
   ],
-  exports: [TRANSFER_REPOSITORY],
+  exports: [TRANSFER_REPOSITORY, ExecuteTransferUseCase],
 })
 export class TransfersModule {}

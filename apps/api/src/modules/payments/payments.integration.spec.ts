@@ -37,7 +37,7 @@ describe('Payments Module Integration Tests', () => {
     await prisma.outboxEvent.deleteMany();
     await prisma.payment.deleteMany();
     await prisma.auditLog.deleteMany();
-    await prisma.$executeRaw`TRUNCATE TABLE "ledger_entries", "ledger_transactions"`;
+    await prisma.$executeRaw`TRUNCATE TABLE "card_transactions", "cards", "pix_keys", "ledger_entries", "ledger_transactions"`;
     await prisma.transferReversal.deleteMany();
     await prisma.deposit.deleteMany();
     await prisma.transfer.deleteMany();
