@@ -16,8 +16,12 @@ export class PrismaPaymentRepository implements IPaymentRepository {
     return raw ? this.toDomain(raw) : null;
   }
 
-  async findByIdempotencyKey(key: string): Promise<Payment | null> {
-    const raw = await this.prisma.payment.findUnique({ where: { idempotencyKey: key } });
+  async findByIdempotencyKey(destinationAccountId: string, key: string): Promise<Payment | null> {
+    const raw = await this.prisma.payment.findUnique({
+      where: {
+        destinationAccountId_idempotencyKey: { destinationAccountId, idempotencyKey: key },
+      },
+    });
     return raw ? this.toDomain(raw) : null;
   }
 
