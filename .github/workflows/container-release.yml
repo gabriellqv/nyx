@@ -58,10 +58,24 @@ jobs:
         with:
           context: .
           file: infrastructure/docker/Dockerfile.api
+          target: runner
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !env.ACT }}
           tags: |
             ghcr.io/${{ github.repository }}/api:${{ github.sha }}
             ghcr.io/${{ github.repository }}/api:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build migration image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: infrastructure/docker/Dockerfile.api
+          target: migrate
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !env.ACT }}
+          tags: |
+            ghcr.io/${{ github.repository }}/api-migrate:${{ github.sha }}
+            ghcr.io/${{ github.repository }}/api-migrate:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -70,6 +84,9 @@ jobs:
         with:
           context: .
           file: infrastructure/docker/Dockerfile.web
+          # The API address is inlined into the browser bundle at build time.
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || 'http://localhost:3000' }}
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !env.ACT }}
           tags: |
             ghcr.io/${{ github.repository }}/web:${{ github.sha }}

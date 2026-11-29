@@ -209,7 +209,23 @@ DB_PASSWORD=... DB_NAME=nyx_restore ./infrastructure/scripts/restore-database.sh
 
 The restore target must already exist and be empty. CI creates a disposable target to verify the full backup and restore path.
 
-The container release workflow validates the Terraform and publishes images to GHCR. It does not deploy the application. Terraform currently describes a partial VPC, RDS PostgreSQL instance, and ALB foundation; it does not define ECS task definitions, ECS services, Secrets Manager, or a complete production network path.
+### Containers
+
+`docker-compose.prod.yml` runs the production images locally. A one-off `migrate` service applies pending migrations and must finish successfully before the API starts; the web console waits for the API to report ready.
+
+```bash
+POSTGRES_PASSWORD=... DATABASE_URL=postgresql://nyx_prod_user:...@postgres:5432/nyx_prod \
+JWT_SECRET=... WEBHOOK_SECRET_ENCRYPTION_KEY=... CARD_VERIFICATION_KEY=... \
+docker compose -f docker-compose.prod.yml up --build
+```
+
+- The API image contains only the compiled code and production dependencies, generates the Prisma client for Alpine, and runs as a non-root user.
+- `NEXT_PUBLIC_API_URL` is inlined into the browser bundle when the web image is built, so it is a build argument. Setting it on a running container has no effect.
+- Host ports default to 3000 (API) and 3001 (web) and can be changed with `API_PORT` and `WEB_PORT`.
+
+`infrastructure/scripts/smoke-test-containers.sh` builds the images, starts the stack with throwaway secrets, and checks that migrations ran, the API is ready and rejects anonymous requests, the web bundle points at the configured API, and neither image ships environment files, test code, or runs as root. CI runs it on every pull request.
+
+The container release workflow validates the Terraform and publishes the API, migration, and web images to GHCR. It does not deploy the application. Terraform currently describes a partial VPC, RDS PostgreSQL instance, and ALB foundation; it does not define ECS task definitions, ECS services, Secrets Manager, or a complete production network path.
 
 ---
 
