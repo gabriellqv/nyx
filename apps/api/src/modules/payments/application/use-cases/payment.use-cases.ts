@@ -70,7 +70,10 @@ export class ProcessPaymentUseCase {
       );
     };
 
-    const existing = await this.paymentRepository.findByIdempotencyKey(dto.idempotencyKey);
+    const existing = await this.paymentRepository.findByIdempotencyKey(
+      dto.destinationAccountId,
+      dto.idempotencyKey,
+    );
     if (existing) {
       if (matchesRequest(existing)) {
         return this.toResponse(existing);
@@ -104,7 +107,12 @@ export class ProcessPaymentUseCase {
         const accountRow = rows[0];
 
         const duplicate = await tx.payment.findUnique({
-          where: { idempotencyKey: dto.idempotencyKey },
+          where: {
+            destinationAccountId_idempotencyKey: {
+              destinationAccountId: dto.destinationAccountId,
+              idempotencyKey: dto.idempotencyKey,
+            },
+          },
         });
         if (duplicate) {
           const duplicatePayment = new Payment({
@@ -257,7 +265,10 @@ export class ProcessPaymentUseCase {
       });
     } catch (error) {
       if (isUniqueConstraintError(error)) {
-        const racedPayment = await this.paymentRepository.findByIdempotencyKey(dto.idempotencyKey);
+        const racedPayment = await this.paymentRepository.findByIdempotencyKey(
+          dto.destinationAccountId,
+          dto.idempotencyKey,
+        );
         if (racedPayment) {
           if (matchesRequest(racedPayment)) {
             return this.toResponse(racedPayment);

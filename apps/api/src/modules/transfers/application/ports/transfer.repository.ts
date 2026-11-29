@@ -6,7 +6,8 @@ export const TRANSFER_REPOSITORY = Symbol('TRANSFER_REPOSITORY');
 
 export interface ITransferRepository {
   findById(id: string): Promise<Transfer | null>;
-  findByIdempotencyKey(key: string): Promise<Transfer | null>;
+  /** Idempotency keys are scoped to the source account. */
+  findByIdempotencyKey(sourceAccountId: string, key: string): Promise<Transfer | null>;
   findAll(filters: {
     accountId?: string | undefined;
     status?: string | undefined;

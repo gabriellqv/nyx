@@ -14,8 +14,10 @@ export class PrismaTransferRepository implements ITransferRepository {
     return record ? this.toDomain(record) : null;
   }
 
-  async findByIdempotencyKey(key: string): Promise<Transfer | null> {
-    const record = await this.prisma.transfer.findUnique({ where: { idempotencyKey: key } });
+  async findByIdempotencyKey(sourceAccountId: string, key: string): Promise<Transfer | null> {
+    const record = await this.prisma.transfer.findUnique({
+      where: { sourceAccountId_idempotencyKey: { sourceAccountId, idempotencyKey: key } },
+    });
     return record ? this.toDomain(record) : null;
   }
 

@@ -274,7 +274,7 @@ export class DepositFundsUseCase {
     };
 
     const existingDeposit = await this.prisma.deposit.findUnique({
-      where: { idempotencyKey: dto.idempotencyKey },
+      where: { accountId_idempotencyKey: { accountId, idempotencyKey: dto.idempotencyKey } },
     });
     if (existingDeposit) {
       return replayDeposit(existingDeposit);
@@ -299,7 +299,7 @@ export class DepositFundsUseCase {
         }
 
         const priorDeposit = await tx.deposit.findUnique({
-          where: { idempotencyKey: dto.idempotencyKey },
+          where: { accountId_idempotencyKey: { accountId, idempotencyKey: dto.idempotencyKey } },
         });
         if (priorDeposit) {
           return replayDeposit(priorDeposit);
@@ -416,7 +416,7 @@ export class DepositFundsUseCase {
         error.code === 'P2002'
       ) {
         const racedDeposit = await this.prisma.deposit.findUnique({
-          where: { idempotencyKey: dto.idempotencyKey },
+          where: { accountId_idempotencyKey: { accountId, idempotencyKey: dto.idempotencyKey } },
         });
         if (racedDeposit) {
           return replayDeposit(racedDeposit);

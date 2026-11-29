@@ -31,7 +31,13 @@ Transfers run inside a single database transaction and lock the affected account
 
 ### Idempotency
 
-`/transfers`, `/accounts/:id/deposit`, `/payments`, and transfer reversals require an `idempotencyKey`. The operation and a SHA-256 fingerprint of its canonical request are committed with the financial posting. Retries return the original result, while reuse of a key with different parameters is rejected. A transfer can have at most one reversal.
+`/transfers`, `/accounts/:id/deposit`, `/payments`, card purchases, and transfer reversals require an `idempotencyKey`. The operation and a SHA-256 fingerprint of its canonical request are committed with the financial posting. Retries return the original result, while reuse of a key with different parameters is rejected. A transfer can have at most one reversal.
+
+Keys are scoped to the account the operation acts on: the source account for transfers and Pix transfers, the deposited account for deposits, the destination account for payments, the card for purchases, and the transfer for reversals. Two customers can use the same key without colliding, and a conflict never reveals that someone else used a key.
+
+### Database constraints
+
+Beyond foreign keys and the ledger triggers, `CHECK` constraints mirror the API contracts: positive amounts, distinct transfer accounts, non-negative balances, three-letter uppercase currency codes, and the allowed values of every status, role, type, and payment method. A bug that writes an unknown value fails at commit instead of producing data the API cannot read.
 
 ### Card purchases
 

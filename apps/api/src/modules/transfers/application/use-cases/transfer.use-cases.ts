@@ -91,7 +91,10 @@ export class ExecuteTransferUseCase {
       );
     };
 
-    const existingTransfer = await this.transferRepository.findByIdempotencyKey(dto.idempotencyKey);
+    const existingTransfer = await this.transferRepository.findByIdempotencyKey(
+      dto.sourceAccountId,
+      dto.idempotencyKey,
+    );
     if (existingTransfer) {
       if (matchesRequest(existingTransfer)) {
         return this.toResponse(existingTransfer);
@@ -149,7 +152,12 @@ export class ExecuteTransferUseCase {
         }
 
         const duplicate = await tx.transfer.findUnique({
-          where: { idempotencyKey: dto.idempotencyKey },
+          where: {
+            sourceAccountId_idempotencyKey: {
+              sourceAccountId: dto.sourceAccountId,
+              idempotencyKey: dto.idempotencyKey,
+            },
+          },
         });
         if (duplicate) {
           const duplicateTransfer = new Transfer({
@@ -326,6 +334,7 @@ export class ExecuteTransferUseCase {
     } catch (error) {
       if (isUniqueConstraintError(error)) {
         const racedTransfer = await this.transferRepository.findByIdempotencyKey(
+          dto.sourceAccountId,
           dto.idempotencyKey,
         );
         if (racedTransfer) {
@@ -483,13 +492,13 @@ export class ReverseTransferUseCase {
     auditContext: AuditRequestContext = {},
   ): Promise<TransferResponse> {
     const requestHash = hashRequest({ transferId, reason: dto.reason });
+    // A transfer has at most one reversal, so the reversal idempotency key is scoped to it.
     const replayExisting = async (record: {
-      transferId: string;
       idempotencyKey: string;
       requestHash: string;
     }): Promise<TransferResponse> => {
-      if (record.transferId !== transferId || record.idempotencyKey !== dto.idempotencyKey) {
-        throw new ConflictException('Idempotency key was already used for a different reversal');
+      if (record.idempotencyKey !== dto.idempotencyKey) {
+        throw new BadRequestException('Transfer has already been reversed');
       }
       if (record.requestHash !== requestHash) {
         throw new ConflictException(
@@ -503,21 +512,11 @@ export class ReverseTransferUseCase {
       return this.toResponse(reversed);
     };
 
-    const priorByKey = await this.prisma.transferReversal.findUnique({
-      where: { idempotencyKey: dto.idempotencyKey },
-    });
-    if (priorByKey) {
-      return replayExisting(priorByKey);
-    }
-
-    const priorByTransfer = await this.prisma.transferReversal.findUnique({
+    const priorReversal = await this.prisma.transferReversal.findUnique({
       where: { transferId },
     });
-    if (priorByTransfer) {
-      if (priorByTransfer.idempotencyKey === dto.idempotencyKey) {
-        return replayExisting(priorByTransfer);
-      }
-      throw new BadRequestException('Transfer has already been reversed');
+    if (priorReversal) {
+      return replayExisting(priorReversal);
     }
 
     try {
@@ -550,13 +549,6 @@ export class ReverseTransferUseCase {
             throw new BadRequestException('Transfer has already been reversed');
           }
           return;
-        }
-
-        const keyAlreadyUsed = await tx.transferReversal.findUnique({
-          where: { idempotencyKey: dto.idempotencyKey },
-        });
-        if (keyAlreadyUsed) {
-          throw new ConflictException('Idempotency key was already used for a different reversal');
         }
 
         if (transfer.status !== 'posted') {
@@ -704,7 +696,7 @@ export class ReverseTransferUseCase {
     } catch (error) {
       if (isUniqueConstraintError(error)) {
         const racedReversal = await this.prisma.transferReversal.findUnique({
-          where: { idempotencyKey: dto.idempotencyKey },
+          where: { transferId },
         });
         if (racedReversal) {
           return replayExisting(racedReversal);
