@@ -1,20 +1,32 @@
 import type { Metadata } from 'next';
-import { Plus_Jakarta_Sans, Space_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import { I18nProvider } from '../lib/i18n';
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ['latin'],
+// Fonts are bundled from npm packages instead of downloaded from Google Fonts during the build,
+// so builds do not depend on an external service.
+const plusJakartaSans = localFont({
+  src: '../../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2',
   variable: '--font-sans',
   display: 'swap',
-  weight: ['400', '500', '600', '700', '800'],
+  weight: '200 800',
 });
 
-const spaceMono = Space_Mono({
-  subsets: ['latin'],
+const spaceMono = localFont({
+  src: [
+    {
+      path: '../../node_modules/@fontsource/space-mono/files/space-mono-latin-400-normal.woff2',
+      weight: '400',
+      style: 'normal',
+    },
+    {
+      path: '../../node_modules/@fontsource/space-mono/files/space-mono-latin-700-normal.woff2',
+      weight: '700',
+      style: 'normal',
+    },
+  ],
   variable: '--font-mono',
   display: 'swap',
-  weight: ['400', '700'],
 });
 
 export const metadata: Metadata = {
