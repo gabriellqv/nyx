@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 
 /**
@@ -11,6 +12,8 @@ export const environmentSchema = z
     PORT: z.coerce.number().default(3001),
     DATABASE_URL: z.string().url(),
     CORS_ORIGIN: z.string().default('http://localhost:3000'),
+    /** Number of reverse proxies in front of the API, used to resolve the client IP. */
+    TRUST_PROXY: z.coerce.number().int().min(0).default(0),
     JWT_SECRET: z.string().min(32).optional(),
     WEBHOOK_SECRET_ENCRYPTION_KEY: z
       .string()
@@ -22,11 +25,11 @@ export const environmentSchema = z
       .optional(),
   })
   .superRefine((config, context) => {
-    if (config.NODE_ENV === 'production' && !config.JWT_SECRET) {
+    if (config.NODE_ENV !== 'test' && !config.JWT_SECRET) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['JWT_SECRET'],
-        message: 'JWT_SECRET is required in production',
+        message: 'JWT_SECRET is required outside the test environment',
       });
     }
     if (config.NODE_ENV === 'production' && !config.WEBHOOK_SECRET_ENCRYPTION_KEY) {
@@ -58,6 +61,12 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
       .map(err => `${err.path.join('.')}: ${err.message}`)
       .join('; ');
     throw new Error(`Environment validation failed: ${errorDetails}`);
+  }
+
+  // Tests sign their own tokens through the application, so a random per-process secret is
+  // enough. There is never a fixed, publicly known signing key.
+  if (result.data.NODE_ENV === 'test' && !result.data.JWT_SECRET) {
+    return { ...result.data, JWT_SECRET: randomBytes(32).toString('hex') };
   }
 
   return result.data;

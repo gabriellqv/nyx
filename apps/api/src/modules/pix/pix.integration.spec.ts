@@ -71,9 +71,9 @@ describe('Pix (integration)', () => {
       balance: 0n,
     });
 
-    userAToken = createTestAccessToken(app, { role: 'user', customerId: customerAId });
-    userBToken = createTestAccessToken(app, { role: 'user', customerId: customerBId });
-    unlinkedUserToken = createTestAccessToken(app, { role: 'user', customerId: null });
+    userAToken = await createTestAccessToken(app, { role: 'user', customerId: customerAId });
+    userBToken = await createTestAccessToken(app, { role: 'user', customerId: customerBId });
+    unlinkedUserToken = await createTestAccessToken(app, { role: 'user', customerId: null });
   });
 
   function registerKey(token: string, body: Record<string, unknown>) {

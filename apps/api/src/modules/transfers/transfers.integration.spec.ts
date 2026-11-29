@@ -30,7 +30,7 @@ describe('Financial Domain Integration Tests', () => {
     await app.init();
 
     prisma = app.get(PrismaService);
-    adminToken = createTestAccessToken(app, { role: 'admin' });
+    adminToken = await createTestAccessToken(app, { role: 'admin' });
   });
 
   afterAll(async () => {

@@ -81,10 +81,10 @@ describe('Cards (integration)', () => {
       balance: 100_000n,
     });
 
-    adminToken = createTestAccessToken(app, { role: 'admin' });
-    userAToken = createTestAccessToken(app, { role: 'user', customerId: customerAId });
-    userBToken = createTestAccessToken(app, { role: 'user', customerId: customerBId });
-    unlinkedUserToken = createTestAccessToken(app, { role: 'user', customerId: null });
+    adminToken = await createTestAccessToken(app, { role: 'admin' });
+    userAToken = await createTestAccessToken(app, { role: 'user', customerId: customerAId });
+    userBToken = await createTestAccessToken(app, { role: 'user', customerId: customerBId });
+    unlinkedUserToken = await createTestAccessToken(app, { role: 'user', customerId: null });
   });
 
   async function issueCard(
