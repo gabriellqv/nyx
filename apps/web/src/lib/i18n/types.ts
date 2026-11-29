@@ -15,6 +15,7 @@ export interface TranslationDictionary {
     signIn: string;
     signingIn: string;
     invalidCredentials: string;
+    tooManyAttempts: string;
     signOut: string;
     apiOfflineWarning: string;
   };

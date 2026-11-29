@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useId, useCallback } from 'react';
+import React, { useState, useEffect, useId, useCallback, useRef } from 'react';
 import type {
   AccountResponse,
   CustomerResponse,
@@ -123,21 +123,20 @@ export function FinancialDashboard(): React.JSX.Element {
     [depositAccountId, depositAmount, depositNonce],
   );
 
-  const apiFetch = useCallback(
-    async (url: string, init?: RequestInit): Promise<Response> => {
-      const fullUrl = url.startsWith('http')
-        ? url
-        : `${API_URL}${url.startsWith('/') ? '' : '/'}${url}`;
-      const headers = new Headers(init?.headers);
-      if (accessToken) {
-        headers.set('Authorization', `Bearer ${accessToken}`);
-      }
-      return fetch(fullUrl, { ...init, headers });
-    },
-    [accessToken],
-  );
+  // The access token lives only in memory. The refresh token is an httpOnly cookie that scripts
+  // cannot read; it is exchanged for a new access token when the current one expires.
+  const accessTokenRef = useRef<string | null>(null);
+  const refreshInFlight = useRef<Promise<string | null> | null>(null);
+  const [restoringSession, setRestoringSession] = useState(true);
 
-  const resetSession = (): void => {
+  const applySession = useCallback((auth: AuthResponse): void => {
+    accessTokenRef.current = auth.accessToken;
+    setAccessToken(auth.accessToken);
+    setCurrentUser(auth.user);
+  }, []);
+
+  const clearSessionState = useCallback((): void => {
+    accessTokenRef.current = null;
     setAccessToken(null);
     setCurrentUser(null);
     setAccounts([]);
@@ -152,7 +151,71 @@ export function FinancialDashboard(): React.JSX.Element {
     setActiveTab('overview');
     setIsSettingsModalOpen(false);
     setLoading(true);
+  }, []);
+
+  /**
+   * Exchanges the refresh cookie for a new access token. Concurrent callers share one request,
+   * because presenting the same refresh token twice is treated as token theft by the API.
+   */
+  const refreshSession = useCallback((): Promise<string | null> => {
+    refreshInFlight.current ??= (async () => {
+      try {
+        const response = await fetch(`${API_URL}/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+        });
+        if (!response.ok) {
+          return null;
+        }
+        const auth: AuthResponse = await response.json();
+        applySession(auth);
+        return auth.accessToken;
+      } catch {
+        return null;
+      } finally {
+        refreshInFlight.current = null;
+      }
+    })();
+    return refreshInFlight.current;
+  }, [applySession]);
+
+  const apiFetch = useCallback(
+    async (url: string, init?: RequestInit): Promise<Response> => {
+      const fullUrl = url.startsWith('http')
+        ? url
+        : `${API_URL}${url.startsWith('/') ? '' : '/'}${url}`;
+      const send = (token: string | null): Promise<Response> => {
+        const headers = new Headers(init?.headers);
+        if (token) {
+          headers.set('Authorization', `Bearer ${token}`);
+        }
+        return fetch(fullUrl, { ...init, headers });
+      };
+
+      const response = await send(accessTokenRef.current);
+      if (response.status !== 401) {
+        return response;
+      }
+      const renewedToken = await refreshSession();
+      if (!renewedToken) {
+        clearSessionState();
+        return response;
+      }
+      return send(renewedToken);
+    },
+    [refreshSession, clearSessionState],
+  );
+
+  const resetSession = (): void => {
+    void fetch(`${API_URL}/auth/logout`, { method: 'POST', credentials: 'include' }).catch(
+      () => undefined,
+    );
+    clearSessionState();
   };
+
+  useEffect(() => {
+    void refreshSession().finally(() => setRestoringSession(false));
+  }, [refreshSession]);
 
   const fetchData = async (): Promise<void> => {
     try {
@@ -190,11 +253,13 @@ export function FinancialDashboard(): React.JSX.Element {
     }
   };
 
+  // Load data when a user signs in, not on every access token renewal.
+  const currentUserId = currentUser?.id;
   useEffect(() => {
-    if (accessToken) {
+    if (currentUserId) {
       void fetchData();
     }
-  }, [accessToken]);
+  }, [currentUserId]);
 
   const handleLogin = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
@@ -205,16 +270,15 @@ export function FinancialDashboard(): React.JSX.Element {
       const response = await fetch(`${API_URL}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ email: loginEmail, password: loginPassword }),
       });
       if (response.ok) {
-        const auth: AuthResponse = await response.json();
-        setAccessToken(auth.accessToken);
-        setCurrentUser(auth.user);
+        applySession((await response.json()) as AuthResponse);
         setLoginPassword('');
         return;
       }
-      throw new Error(t.auth.invalidCredentials);
+      throw new Error(response.status === 429 ? t.auth.tooManyAttempts : t.auth.invalidCredentials);
     } catch (error) {
       const isConnectionError =
         error instanceof TypeError ||
@@ -230,6 +294,17 @@ export function FinancialDashboard(): React.JSX.Element {
       setAuthenticating(false);
     }
   };
+
+  if (!accessToken && restoringSession) {
+    return (
+      <main
+        className="min-h-dvh bg-nyx-background flex items-center justify-center"
+        aria-busy="true"
+      >
+        <NyxLogo height={28} />
+      </main>
+    );
+  }
 
   if (!accessToken) {
     return (
