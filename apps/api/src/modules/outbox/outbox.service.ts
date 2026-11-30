@@ -81,7 +81,7 @@ export class OutboxService {
    */
   async claimPending(
     limit = this.settings.batchSize,
-    workerId = randomUUID(),
+    workerId: string = randomUUID(),
     leaseMilliseconds = this.settings.leaseMs,
   ): Promise<OutboxRecord[]> {
     const now = new Date();

@@ -198,8 +198,10 @@ export class WebhookDispatcher {
    * Claims one batch of due outbox events and dispatches each to its webhook subscribers.
    * Batch size and lease length come from the outbox settings unless overridden.
    */
-  async dispatchPending(batchSize: number = this.settings.batchSize): Promise<DispatchBatchResult> {
-    const workerId = randomUUID();
+  async dispatchPending(
+    batchSize: number = this.settings.batchSize,
+    workerId: string = randomUUID(),
+  ): Promise<DispatchBatchResult> {
     const pendingEvents = await this.outboxService.claimPending(
       batchSize,
       workerId,
@@ -219,9 +221,12 @@ export class WebhookDispatcher {
         const delivered = await this.deliverEvent(event);
         batch.results.push(...delivered.results);
         outcome = delivered.outcome;
+        this.logger.log(
+          `Worker ${workerId} dispatched event ${event.id} (${event.eventType}): ${outcome}`,
+        );
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        this.logger.error(`Outbox event ${event.id} dispatch failed`, message);
+        this.logger.error(`Worker ${workerId} event ${event.id} dispatch failed: ${message}`);
         outcome =
           (await this.outboxService.markFailed(event.id, workerId, message)) ?? 'lease_lost';
       }

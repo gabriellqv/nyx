@@ -118,6 +118,15 @@ jobs:
         env:
           NODE_ENV: production
 
+      - name: Export OpenAPI specification
+        run: node -e "const { buildOpenApiDocument } = require('./apps/api/dist/modules/docs/openapi-generator'); require('fs').writeFileSync('apps/api/openapi.json', JSON.stringify(buildOpenApiDocument(), null, 2));"
+
+      - name: Upload OpenAPI specification artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi-spec
+          path: apps/api/openapi.json
+
   containers:
     name: Container Images
     runs-on: ubuntu-latest

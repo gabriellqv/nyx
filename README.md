@@ -177,13 +177,29 @@ This is application-level security. It is not a compliance implementation, and t
 
 ## Observability
 
-`/metrics` exposes:
+Structured JSON logging in production (pretty-printed in development) powered by `pino` and `nestjs-pino`. Each HTTP request runs in an `AsyncLocalStorage` context (`RequestContext`) that carries `correlationId`, request method, and route across logs and response headers. Worker processes tag logs with `workerId` and batch statistics.
 
-- `nyx_http_requests_total`, by method, route, and status
-- `nyx_http_request_duration_seconds`, a latency histogram
-- `nyx_db_connection_pool_size`
+`/metrics` exports Prometheus metrics via `prom-client`:
+
+- `nyx_http_requests_total{method, route, status}`: total HTTP requests
+- `nyx_http_request_duration_seconds`: request latency histogram with route-level labels
+- `nyx_outbox_pending_events`: current pending transactional outbox events
+- `nyx_outbox_failed_events`: dead-lettered outbox events requiring operator attention
+- `nyx_financial_transfers_total`: total transfers recorded
+- `nyx_financial_payments_total`: total incoming payments recorded
+- `nyx_accounts_total`: total customer accounts
+- `process_uptime_seconds`, `nodejs_heap_used_bytes`, and standard Node.js runtime metrics (`process_*`, `nodejs_*`)
 
 `/health/live` reports process responsiveness. `/health/ready` checks database connectivity before accepting traffic.
+
+### API Documentation
+
+The REST API contracts are documented with OpenAPI 3.0.3, generated directly from the `@nyx/contracts` Zod schemas:
+
+- `GET /docs`: Interactive Swagger UI documentation with bearer token authentication support
+- `GET /openapi.json`: Complete OpenAPI 3.0.3 specification in JSON format
+
+Both endpoints are public and require no authentication.
 
 ---
 
@@ -231,6 +247,8 @@ Set `NYX_ADMIN_EMAIL` and `NYX_ADMIN_PASSWORD` before running `admin:create`. Pu
 
 - API: `http://localhost:3001`
 - Web: `http://localhost:3000`
+- API Docs: `http://localhost:3001/docs`
+- OpenAPI spec: `http://localhost:3001/openapi.json`
 - Metrics: `http://localhost:3001/metrics`
 - Health: `http://localhost:3001/health/ready`
 
