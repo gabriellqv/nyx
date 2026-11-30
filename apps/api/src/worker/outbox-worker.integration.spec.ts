@@ -280,7 +280,7 @@ describe('Outbox worker integration', () => {
 
     // The partial third batch puts the worker to sleep for the poll interval.
     expect(dispatchSpy).toHaveBeenCalledTimes(3);
-    expect(dispatchSpy).toHaveBeenCalledWith(workerSettings.batchSize);
+    expect(dispatchSpy).toHaveBeenCalledWith(workerSettings.batchSize, worker.getWorkerId());
   });
 
   it('should keep running after an iteration throws', async () => {

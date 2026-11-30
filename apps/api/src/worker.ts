@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
-import { Logger } from '@nestjs/common';
+import { Logger } from 'nestjs-pino';
 import { WorkerModule } from './worker/worker.module';
 import { OutboxWorker } from './worker/outbox-worker.service';
 
@@ -9,8 +9,12 @@ import { OutboxWorker } from './worker/outbox-worker.service';
  * outbox events to webhook endpoints until it receives SIGTERM or SIGINT.
  */
 async function bootstrap(): Promise<void> {
-  const logger = new Logger('WorkerBootstrap');
-  const app = await NestFactory.createApplicationContext(WorkerModule);
+  const app = await NestFactory.createApplicationContext(WorkerModule, {
+    bufferLogs: true,
+  });
+  const logger = app.get(Logger);
+  app.useLogger(logger);
+
   const worker = app.get(OutboxWorker);
 
   let shuttingDown = false;
@@ -39,7 +43,7 @@ async function bootstrap(): Promise<void> {
 }
 
 bootstrap().catch((error: unknown) => {
-  new Logger('WorkerBootstrap').error(
+  console.error(
     'Outbox worker failed to start',
     error instanceof Error ? error.stack : String(error),
   );

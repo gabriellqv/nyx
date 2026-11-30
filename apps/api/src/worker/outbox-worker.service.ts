@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { OUTBOX_SETTINGS, type OutboxSettings } from '../modules/outbox/outbox-settings';
 import { WebhookDispatcher } from '../modules/webhooks/webhook-dispatcher.service';
 
@@ -16,6 +17,7 @@ const MAX_ERROR_BACKOFF_MS = 30_000;
 @Injectable()
 export class OutboxWorker {
   private readonly logger = new Logger(OutboxWorker.name);
+  private readonly workerId: string = process.env.WORKER_ID || randomUUID();
   private running = false;
   private loop: Promise<void> | null = null;
   private wakeUp: (() => void) | null = null;
@@ -29,6 +31,10 @@ export class OutboxWorker {
     return this.running;
   }
 
+  getWorkerId(): string {
+    return this.workerId;
+  }
+
   /**
    * Starts the polling loop. Calling it while the loop is already running has no effect.
    */
@@ -38,11 +44,11 @@ export class OutboxWorker {
     }
     this.running = true;
     this.logger.log(
-      `Outbox worker started (batch size ${this.settings.batchSize}, poll interval ${this.settings.pollIntervalMs}ms, lease ${this.settings.leaseMs}ms)`,
+      `Outbox worker started (${this.workerId}, batch size ${this.settings.batchSize}, poll interval ${this.settings.pollIntervalMs}ms, lease ${this.settings.leaseMs}ms)`,
     );
     this.loop = this.run().finally(() => {
       this.loop = null;
-      this.logger.log('Outbox worker stopped');
+      this.logger.log(`Outbox worker stopped (${this.workerId})`);
     });
   }
 
@@ -81,12 +87,12 @@ export class OutboxWorker {
       let delayMs = this.settings.pollIntervalMs;
 
       try {
-        const batch = await this.dispatcher.dispatchPending(batchSize);
+        const batch = await this.dispatcher.dispatchPending(batchSize, this.workerId);
         consecutiveErrors = 0;
 
         if (batch.processedCount > 0) {
           this.logger.log(
-            `Outbox batch: claimed ${batch.processedCount}, published ${batch.publishedCount}, failed ${batch.failedCount} (dead-lettered ${batch.deadLetteredCount})`,
+            `Outbox worker ${this.workerId} batch: claimed ${batch.processedCount}, published ${batch.publishedCount}, failed ${batch.failedCount} (dead-lettered ${batch.deadLetteredCount})`,
           );
         }
         if (batch.processedCount >= batchSize) {
@@ -99,7 +105,7 @@ export class OutboxWorker {
           Math.max(MAX_ERROR_BACKOFF_MS, this.settings.pollIntervalMs),
         );
         this.logger.error(
-          `Outbox worker iteration failed (${consecutiveErrors} in a row), retrying in ${delayMs}ms`,
+          `Outbox worker ${this.workerId} iteration failed (${consecutiveErrors} in a row), retrying in ${delayMs}ms`,
           error instanceof Error ? error.stack : String(error),
         );
       }
