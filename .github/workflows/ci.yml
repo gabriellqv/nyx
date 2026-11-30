@@ -24,7 +24,7 @@ jobs:
         ports:
           - 5433:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U nyx_user -d nyx_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -140,7 +140,7 @@ jobs:
         ports:
           - 5433:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U nyx_user -d nyx_e2e"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5

@@ -418,27 +418,12 @@ async function seed(): Promise<void> {
         { accountId: gabrielCheckingId, keyType: 'email', keyValue: GABRIEL_EMAIL },
         { accountId: gabrielCheckingId, keyType: 'cpf', keyValue: '12345678909' },
         { accountId: gabrielCheckingId, keyType: 'phone', keyValue: '+5511900000001' },
-        {
-          accountId: gabrielCheckingId,
-          keyType: 'random',
-          keyValue: 'e5a1b2c3-4d5e-6f7a-8b9c-0d1e2f3a4b01',
-        },
         // Marina (100% fictional test data)
         { accountId: marinaCheckingId, keyType: 'email', keyValue: MARINA_EMAIL },
         { accountId: marinaCheckingId, keyType: 'cpf', keyValue: '98765432100' },
         { accountId: marinaCheckingId, keyType: 'phone', keyValue: '+5511900000002' },
-        {
-          accountId: marinaCheckingId,
-          keyType: 'random',
-          keyValue: 'e5a1b2c3-4d5e-6f7a-8b9c-0d1e2f3a4b02',
-        },
         // Rafael & Bakery
         { accountId: rafaelCheckingId, keyType: 'cpf', keyValue: '11122233396' },
-        {
-          accountId: bakeryCheckingId,
-          keyType: 'random',
-          keyValue: 'e5a1b2c3-4d5e-6f7a-8b9c-0d1e2f3a4b03',
-        },
       ];
 
       for (const pix of pixKeysToEnsure) {
@@ -452,6 +437,26 @@ async function seed(): Promise<void> {
               accountId: pix.accountId,
               keyType: pix.keyType,
               keyValue: pix.keyValue,
+              status: 'active',
+              createdAt: at(35),
+            },
+          });
+        }
+      }
+
+      // Random EVP Keys generated dynamically to avoid static token patterns
+      const accountsForRandomKey = [gabrielCheckingId, marinaCheckingId, bakeryCheckingId];
+      for (const accountId of accountsForRandomKey) {
+        const existingKey = await tx.pixKey.findFirst({
+          where: { accountId, keyType: 'random' },
+        });
+        if (!existingKey) {
+          await tx.pixKey.create({
+            data: {
+              id: randomUUID(),
+              accountId,
+              keyType: 'random',
+              keyValue: randomUUID(),
               status: 'active',
               createdAt: at(35),
             },
