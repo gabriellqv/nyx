@@ -73,9 +73,29 @@ if (!process.env.VERCEL) {
   void bootstrap();
 }
 
+interface ServerlessResponse {
+  status: (code: number) => { json: (body: unknown) => void };
+}
+
 export default async function handler(req: unknown, res: unknown): Promise<unknown> {
-  if (!cachedHandler) {
-    cachedHandler = (await bootstrap()) as (req: unknown, res: unknown) => Promise<void>;
+  try {
+    if (!cachedHandler) {
+      cachedHandler = (await bootstrap()) as (req: unknown, res: unknown) => Promise<void>;
+    }
+    return await cachedHandler(req, res);
+  } catch (error) {
+    if (
+      res &&
+      typeof res === 'object' &&
+      'status' in res &&
+      typeof (res as ServerlessResponse).status === 'function'
+    ) {
+      return (res as ServerlessResponse).status(500).json({
+        statusCode: 500,
+        error: 'BootstrapError',
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+    throw error;
   }
-  return cachedHandler(req, res);
 }
