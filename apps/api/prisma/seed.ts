@@ -1,6 +1,17 @@
+import process from 'node:process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { PrismaClient, type Prisma } from '@prisma/client';
+
+try {
+  process.loadEnvFile?.('.env');
+} catch {
+  try {
+    process.loadEnvFile?.('../../.env');
+  } catch {
+    // Handled by runtime environment variables in CI/production
+  }
+}
 
 /**
  * Complete demonstration and test seed for NYX.

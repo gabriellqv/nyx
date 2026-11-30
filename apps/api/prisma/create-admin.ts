@@ -1,6 +1,17 @@
+import process from 'node:process';
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { PrismaClient } from '@prisma/client';
+
+try {
+  process.loadEnvFile?.('.env');
+} catch {
+  try {
+    process.loadEnvFile?.('../../.env');
+  } catch {
+    // Handled by runtime environment variables in CI/production
+  }
+}
 
 const email = process.env.NYX_ADMIN_EMAIL?.trim().toLowerCase();
 const password = process.env.NYX_ADMIN_PASSWORD;
@@ -21,7 +32,8 @@ const prisma = new PrismaClient();
 async function createAdmin() {
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
-    throw new Error(`A user with email ${email} already exists`);
+    console.log(`Administrator ${email} already exists.`);
+    return;
   }
 
   await prisma.user.create({
