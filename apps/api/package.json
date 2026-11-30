@@ -15,6 +15,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "admin:create": "node --env-file-if-exists=../../.env scripts/create-admin.mts",
+    "gabriel:create": "node --env-file-if-exists=../../.env scripts/create-gabriel.mts",
     "seed": "node --env-file-if-exists=../../.env scripts/seed.mts"
   },
   "dependencies": {
