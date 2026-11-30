@@ -20,6 +20,7 @@ model Customer {
   name           String
   email          String    @unique
   documentNumber String    @unique @map("document_number")
+  birthDate      DateTime? @map("birth_date") @db.Date
   status         String    @default("active")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")

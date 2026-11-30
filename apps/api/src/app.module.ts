@@ -17,6 +17,7 @@ import { ReconciliationModule } from './modules/reconciliation/reconciliation.mo
 import { PaymentsModule } from './modules/payments/payments.module';
 import { CardsModule } from './modules/cards/cards.module';
 import { PixModule } from './modules/pix/pix.module';
+import { OnboardingModule } from './modules/onboarding/onboarding.module';
 import { ObservabilityModule } from './modules/observability/observability.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { ObservabilityMiddleware } from './modules/observability/observability.middleware';
@@ -52,6 +53,7 @@ import { RolesGuard } from './modules/auth/infrastructure/guards/roles.guard';
     PaymentsModule,
     CardsModule,
     PixModule,
+    OnboardingModule,
     WebhooksModule,
     ReconciliationModule,
   ],
