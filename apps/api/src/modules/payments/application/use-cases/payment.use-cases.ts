@@ -14,7 +14,7 @@ import type {
 } from '@nyx/contracts';
 import { Money } from '../../../common/domain/value-objects/money.vo';
 import { Payment } from '../../domain/entities/payment.entity';
-import { PAYMENT_REPOSITORY, IPaymentRepository } from '../ports/payment.repository';
+import { PAYMENT_REPOSITORY, type IPaymentRepository } from '../ports/payment.repository';
 import { PrismaService } from '../../../../infrastructure/database/prisma.service';
 import { AuditService } from '../../../audit/audit.service';
 import { OutboxService } from '../../../outbox/outbox.service';

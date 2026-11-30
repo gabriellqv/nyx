@@ -2,7 +2,7 @@ import { Inject, Injectable, ConflictException, NotFoundException } from '@nestj
 import { randomUUID } from 'node:crypto';
 import type { CreateCustomerRequest, CustomerResponse, UserProfile } from '@nyx/contracts';
 import { Customer } from '../../domain/entities/customer.entity';
-import { CUSTOMER_REPOSITORY, ICustomerRepository } from '../ports/customer.repository';
+import { CUSTOMER_REPOSITORY, type ICustomerRepository } from '../ports/customer.repository';
 import { assertCanReadCustomer } from '../../../auth/application/policies/resource-access.policy';
 
 @Injectable()

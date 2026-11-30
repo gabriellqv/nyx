@@ -17,14 +17,14 @@ import type {
 import { Money } from '../../../common/domain/value-objects/money.vo';
 import { Account } from '../../domain/entities/account.entity';
 import { withUniqueAccountNumber } from '../../domain/account-number';
-import { ACCOUNT_REPOSITORY, IAccountRepository } from '../ports/account.repository';
+import { ACCOUNT_REPOSITORY, type IAccountRepository } from '../ports/account.repository';
 import {
   CUSTOMER_REPOSITORY,
-  ICustomerRepository,
+  type ICustomerRepository,
 } from '../../../customers/application/ports/customer.repository';
 import {
   LEDGER_REPOSITORY,
-  ILedgerRepository,
+  type ILedgerRepository,
 } from '../../../ledger/application/ports/ledger.repository';
 import { DoubleEntryLedgerService } from '../../../ledger/domain/services/double-entry.service';
 import { LedgerPostingService } from '../../../ledger/application/ledger-posting.service';

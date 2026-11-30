@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { UserRole } from '@nyx/contracts';
 import { PrismaService } from '../../../../infrastructure/database/prisma.service';
 import { User } from '../../domain/entities/user.entity';
-import { IUserRepository } from '../../application/ports/user.repository';
+import type { IUserRepository } from '../../application/ports/user.repository';
 
 @Injectable()
 export class PrismaUserRepository implements IUserRepository {

@@ -6,7 +6,7 @@ import {
   LedgerTransaction,
   LedgerReferenceType,
 } from '../../domain/entities/ledger-transaction.entity';
-import { ILedgerRepository } from '../../application/ports/ledger.repository';
+import type { ILedgerRepository } from '../../application/ports/ledger.repository';
 
 @Injectable()
 export class PrismaLedgerRepository implements ILedgerRepository {

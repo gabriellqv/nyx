@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../infrastructure/database/prisma.service';
 import { Payment } from '../../domain/entities/payment.entity';
-import { IPaymentRepository } from '../../application/ports/payment.repository';
+import type { IPaymentRepository } from '../../application/ports/payment.repository';
 import { Money } from '../../../common/domain/value-objects/money.vo';
 import type { CursorPagination } from '../../../common/application/cursor-pagination';
 import { makeCursorPage } from '../../../common/application/cursor-pagination';

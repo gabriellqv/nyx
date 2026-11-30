@@ -16,7 +16,7 @@ import type {
 } from '@nyx/contracts';
 import { Money } from '../../../common/domain/value-objects/money.vo';
 import { Transfer, TransferStatus } from '../../domain/entities/transfer.entity';
-import { TRANSFER_REPOSITORY, ITransferRepository } from '../ports/transfer.repository';
+import { TRANSFER_REPOSITORY, type ITransferRepository } from '../ports/transfer.repository';
 import { DoubleEntryLedgerService } from '../../../ledger/domain/services/double-entry.service';
 import { LedgerPostingService } from '../../../ledger/application/ledger-posting.service';
 import { PrismaService } from '../../../../infrastructure/database/prisma.service';

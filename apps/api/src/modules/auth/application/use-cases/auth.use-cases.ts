@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
 import type { LoginRequest, RegisterUserRequest } from '@nyx/contracts';
 import { User } from '../../domain/entities/user.entity';
-import { USER_REPOSITORY, IUserRepository } from '../ports/user.repository';
+import { USER_REPOSITORY, type IUserRepository } from '../ports/user.repository';
 import { PrismaService } from '../../../../infrastructure/database/prisma.service';
 import { AuditService } from '../../../audit/audit.service';
 import { isUniqueConstraintError } from '../../../common/application/request-hash';

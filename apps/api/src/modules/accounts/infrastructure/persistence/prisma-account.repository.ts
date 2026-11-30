@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../infrastructure/database/prisma.service';
 import { Money } from '../../../common/domain/value-objects/money.vo';
 import { Account, AccountType, AccountStatus } from '../../domain/entities/account.entity';
-import { IAccountRepository } from '../../application/ports/account.repository';
+import type { IAccountRepository } from '../../application/ports/account.repository';
 import type { CursorPagination } from '../../../common/application/cursor-pagination';
 import { makeCursorPage } from '../../../common/application/cursor-pagination';
 
