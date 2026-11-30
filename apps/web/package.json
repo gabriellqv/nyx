@@ -13,6 +13,7 @@
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "@fontsource/space-mono": "^5.3.0",
     "@nyx/contracts": "workspace:*",
+    "@tanstack/react-query": "^5.108.4",
     "clsx": "^2.1.1",
     "next": "^15.2.1",
     "react": "^19.0.0",

@@ -66,15 +66,14 @@ export function Footer({ className = '', compact = false }: FooterProps): React.
               </span>
             </li>
             <li>
-              <span className="text-nyx-muted/80 flex items-center gap-1.5">
-                {t.footer.realTimeOutbox}
-              </span>
-            </li>
-            <li>
-              <span className="text-nyx-muted/70 cursor-default">
-                {t.footer.apiDocs}{' '}
-                <span className="text-[10px] text-nyx-highlight">(OpenAPI 3.1)</span>
-              </span>
+              <a
+                href={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/docs`}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-nyx-highlight cursor-pointer transition-colors flex items-center gap-1.5"
+              >
+                {t.footer.apiDocs}
+              </a>
             </li>
           </ul>
         </div>

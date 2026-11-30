@@ -12,32 +12,6 @@ import { ILedgerRepository } from '../../application/ports/ledger.repository';
 export class PrismaLedgerRepository implements ILedgerRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async saveTransaction(transaction: LedgerTransaction): Promise<LedgerTransaction> {
-    await this.prisma.ledgerTransaction.create({
-      data: {
-        id: transaction.id,
-        description: transaction.description,
-        referenceType: transaction.referenceType,
-        referenceId: transaction.referenceId,
-        createdAt: transaction.createdAt,
-        entries: {
-          create: transaction.entries.map(e => ({
-            id: e.id,
-            accountId: e.accountId,
-            ledgerAccountId: e.ledgerAccountId,
-            entryType: e.entryType,
-            amount: e.amount.amount,
-            currency: e.amount.currency,
-            sequenceNumber: e.sequenceNumber,
-            createdAt: e.createdAt,
-          })),
-        },
-      },
-    });
-
-    return transaction;
-  }
-
   async findTransactionById(id: string): Promise<LedgerTransaction | null> {
     const record = await this.prisma.ledgerTransaction.findUnique({
       where: { id },
@@ -94,21 +68,14 @@ export class PrismaLedgerRepository implements ILedgerRepository {
     totalCredits: bigint;
     netBalance: bigint;
   }> {
-    const entries = await this.prisma.ledgerEntry.findMany({
+    const totals = await this.prisma.ledgerEntry.groupBy({
+      by: ['entryType'],
       where: { accountId },
-      select: { entryType: true, amount: true },
+      _sum: { amount: true },
     });
 
-    let totalDebits = 0n;
-    let totalCredits = 0n;
-
-    for (const entry of entries) {
-      if (entry.entryType === 'debit') {
-        totalDebits += entry.amount;
-      } else {
-        totalCredits += entry.amount;
-      }
-    }
+    const totalDebits = totals.find(row => row.entryType === 'debit')?._sum.amount ?? 0n;
+    const totalCredits = totals.find(row => row.entryType === 'credit')?._sum.amount ?? 0n;
 
     // In deposit liability accounting, Credits increase balance, Debits decrease balance
     const netBalance = totalCredits - totalDebits;

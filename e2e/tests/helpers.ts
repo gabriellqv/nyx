@@ -1,0 +1,61 @@
+import { type Page, expect } from '@playwright/test';
+
+export const DEMO_USER = {
+  email: 'cliente@nyx.local',
+  password: 'demo-password-123',
+};
+
+export const ADMIN_USER = {
+  email: 'admin@nyx.local',
+  password: 'admin-password-123',
+};
+
+/**
+ * Generates an 11-digit CPF with valid check digits.
+ */
+export function generateValidCpf(): string {
+  const digits = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10));
+
+  const checkDigit = (length: number, values: number[]): number => {
+    let sum = 0;
+    for (let i = 0; i < length; i++) {
+      sum += values[i] * (length + 1 - i);
+    }
+    const rem = (sum * 10) % 11;
+    return rem === 10 ? 0 : rem;
+  };
+
+  const d9 = checkDigit(9, digits);
+  digits.push(d9);
+  const d10 = checkDigit(10, digits);
+  digits.push(d10);
+
+  return digits.join('');
+}
+
+/**
+ * Signs in a user through the UI form.
+ */
+export async function loginAs(page: Page, email: string, password: string): Promise<void> {
+  await page.goto('/');
+
+  // If already logged in, sign out first
+  const signOutBtn = page.getByRole('button', { name: /(?:Sign out|Sair)/i });
+  if (await signOutBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+    await signOutBtn.click();
+    await page.waitForLoadState('networkidle');
+  }
+
+  // Ensure we are on login form
+  const emailInput = page.locator('input#auth-email');
+  await expect(emailInput).toBeVisible({ timeout: 10000 });
+
+  await emailInput.fill(email);
+  await page.locator('input#auth-password').fill(password);
+  await page.locator('button[type="submit"]').click();
+
+  // Wait until authenticated: header or navigation visible
+  await expect(
+    page.getByRole('button', { name: /(?:Sign out|Sair)/i }).or(page.locator('#onboarding-name')),
+  ).toBeVisible({ timeout: 15000 });
+}

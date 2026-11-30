@@ -9,6 +9,7 @@ import {
   ReconcileAccountUseCase,
 } from './application/use-cases/account.use-cases';
 import { AccountsController } from './presentation/accounts.controller';
+import { GetAccountStatementUseCase } from './application/use-cases/statement.use-case';
 import { CustomersModule } from '../customers/customers.module';
 import { LedgerModule } from '../ledger/ledger.module';
 
@@ -25,6 +26,7 @@ import { LedgerModule } from '../ledger/ledger.module';
     ListAccountsUseCase,
     DepositFundsUseCase,
     ReconcileAccountUseCase,
+    GetAccountStatementUseCase,
   ],
   exports: [ACCOUNT_REPOSITORY],
 })

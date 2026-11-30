@@ -118,6 +118,135 @@ jobs:
         env:
           NODE_ENV: production
 
+      - name: Export OpenAPI specification
+        run: node -e "const { buildOpenApiDocument } = require('./apps/api/dist/modules/docs/openapi-generator'); require('fs').writeFileSync('apps/api/openapi.json', JSON.stringify(buildOpenApiDocument(), null, 2));"
+
+      - name: Upload OpenAPI specification artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi-spec
+          path: apps/api/openapi.json
+
+  e2e:
+    name: End-to-End Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: nyx_user
+          POSTGRES_PASSWORD: nyx_password
+          POSTGRES_DB: nyx_e2e
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://nyx_user:nyx_password@localhost:5433/nyx_e2e?schema=public
+      PORT: '3101'
+      CORS_ORIGIN: 'http://localhost:3100'
+      NYX_ADMIN_EMAIL: 'admin@nyx.local'
+      NYX_ADMIN_PASSWORD: 'admin-password-123'
+      NYX_DEMO_EMAIL: 'cliente@nyx.local'
+      NYX_DEMO_PASSWORD: 'demo-password-123'
+      NEXT_PUBLIC_API_URL: 'http://localhost:3101'
+      PLAYWRIGHT_BASE_URL: 'http://localhost:3100'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @nyx/e2e exec playwright install --with-deps chromium
+
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @nyx/e2e exec playwright install-deps chromium
+
+      - name: Generate Prisma client
+        run: pnpm --filter @nyx/api exec prisma generate
+
+      - name: Run Prisma migrations
+        run: pnpm --filter @nyx/api exec prisma migrate deploy
+
+      - name: Seed deterministic test data
+        run: |
+          pnpm --filter @nyx/api admin:create
+          pnpm --filter @nyx/api seed
+
+      - name: Build packages and applications
+        run: |
+          pnpm --filter @nyx/contracts build
+          pnpm --filter @nyx/api build
+          pnpm --filter @nyx/web build
+
+      - name: Start services and run Playwright E2E tests
+        run: |
+          export JWT_SECRET="$(openssl rand -hex 32)"
+          export WEBHOOK_SECRET_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+          export CARD_VERIFICATION_KEY="$(openssl rand -hex 32)"
+
+          node apps/api/dist/main.js &
+          API_PID=$!
+          pnpm --filter @nyx/web exec next start -p 3100 &
+          WEB_PID=$!
+
+          trap 'kill $API_PID $WEB_PID 2>/dev/null || true' EXIT
+
+          READY=0
+          for i in $(seq 1 30); do
+            api_ready=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3101/health/ready || true)
+            web_ready=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3100/ || true)
+            if [ "$api_ready" = "200" ] && [ "$web_ready" = "200" ]; then
+              echo "Services are ready!"
+              READY=1
+              break
+            fi
+            echo "Waiting for services... api: $api_ready, web: $web_ready"
+            sleep 2
+          done
+
+          if [ "$READY" -ne 1 ]; then
+            echo "Services failed to become ready in time"
+            exit 1
+          fi
+
+          pnpm test:e2e
+
+      - name: Upload Playwright report on failure
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && failure() }}
+        with:
+          name: playwright-report
+          path: e2e/playwright-report/
+          retention-days: 14
+
   containers:
     name: Container Images
     runs-on: ubuntu-latest

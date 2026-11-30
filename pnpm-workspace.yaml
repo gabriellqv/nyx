@@ -1,6 +1,7 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+  - 'e2e'
 
 allowBuilds:
   '@parcel/watcher': true
@@ -8,6 +9,7 @@ allowBuilds:
   '@prisma/engines': true
   bcrypt: true
   prisma: true
+  '@scarf/scarf': false
 
 overrides:
   tar: '>=7.5.21'

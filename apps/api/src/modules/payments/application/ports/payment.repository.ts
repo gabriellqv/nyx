@@ -6,7 +6,8 @@ export const PAYMENT_REPOSITORY = Symbol('IPaymentRepository');
 
 export interface IPaymentRepository {
   findById(id: string): Promise<Payment | null>;
-  findByIdempotencyKey(key: string): Promise<Payment | null>;
+  /** Idempotency keys are scoped to the destination account. */
+  findByIdempotencyKey(destinationAccountId: string, key: string): Promise<Payment | null>;
   findByAccountId(accountId: string, pagination: CursorPagination): Promise<CursorPage<Payment>>;
   save(payment: Payment): Promise<Payment>;
 }

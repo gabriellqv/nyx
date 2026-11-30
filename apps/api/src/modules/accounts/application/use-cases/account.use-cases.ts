@@ -16,6 +16,7 @@ import type {
 } from '@nyx/contracts';
 import { Money } from '../../../common/domain/value-objects/money.vo';
 import { Account } from '../../domain/entities/account.entity';
+import { withUniqueAccountNumber } from '../../domain/account-number';
 import { ACCOUNT_REPOSITORY, IAccountRepository } from '../ports/account.repository';
 import {
   CUSTOMER_REPOSITORY,
@@ -26,6 +27,7 @@ import {
   ILedgerRepository,
 } from '../../../ledger/application/ports/ledger.repository';
 import { DoubleEntryLedgerService } from '../../../ledger/domain/services/double-entry.service';
+import { LedgerPostingService } from '../../../ledger/application/ledger-posting.service';
 import { PrismaService } from '../../../../infrastructure/database/prisma.service';
 import { AuditRequestContext, AuditService } from '../../../audit/audit.service';
 import { assertCanReadCustomer } from '../../../auth/application/policies/resource-access.policy';
@@ -38,6 +40,7 @@ export class CreateAccountUseCase {
     @Inject(CUSTOMER_REPOSITORY)
     private readonly customerRepository: ICustomerRepository,
     private readonly doubleEntryService: DoubleEntryLedgerService,
+    private readonly ledgerPosting: LedgerPostingService,
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
   ) {}
@@ -51,11 +54,24 @@ export class CreateAccountUseCase {
       throw new NotFoundException(`Customer with id "${dto.customerId}" does not exist`);
     }
 
-    const accountId = randomUUID();
-    const accountNumber = `ACC-${Math.floor(10000000 + Math.random() * 90000000)}`;
-
     const initialAmount = Money.fromMinorUnits(dto.initialDeposit, dto.currency);
+    const openingFundsId = initialAmount.isPositive()
+      ? await this.ledgerPosting.internalAccountId('openingFunds', initialAmount.currency)
+      : null;
 
+    return withUniqueAccountNumber(accountNumber =>
+      this.openAccount(dto, accountNumber, initialAmount, openingFundsId, auditContext),
+    );
+  }
+
+  private async openAccount(
+    dto: CreateAccountRequest,
+    accountNumber: string,
+    initialAmount: Money,
+    openingFundsId: string | null,
+    auditContext: AuditRequestContext,
+  ): Promise<AccountResponse> {
+    const accountId = randomUUID();
     const account = new Account({
       id: accountId,
       customerId: dto.customerId,
@@ -67,6 +83,7 @@ export class CreateAccountUseCase {
     });
 
     await this.prisma.$transaction(async tx => {
+      // Accounts open with a zero balance; the opening deposit is a ledger posting.
       await tx.account.create({
         data: {
           id: account.id,
@@ -75,55 +92,25 @@ export class CreateAccountUseCase {
           currency: account.currency,
           type: account.type,
           status: account.status,
-          balance: account.balance.amount,
-          version: account.version,
+          balance: 0n,
           createdAt: account.createdAt,
           updatedAt: account.updatedAt,
         },
       });
 
-      if (initialAmount.isPositive()) {
-        const openingFunds = await tx.ledgerAccount.upsert({
-          where: { code_currency: { code: 'opening-funds', currency: dto.currency } },
-          create: {
-            id: randomUUID(),
-            code: 'opening-funds',
-            name: 'Opening funds clearing',
-            currency: dto.currency,
-            accountType: 'asset',
-          },
-          update: {},
-        });
-
-        const ledgerTx = this.doubleEntryService.createTransaction({
-          description: `Initial deposit for ${accountNumber}`,
-          referenceType: 'deposit',
-          referenceId: accountId,
-          entries: [
-            { ledgerAccountId: openingFunds.id, entryType: 'debit', amount: initialAmount },
-            { accountId: account.id, entryType: 'credit', amount: initialAmount },
-          ],
-        });
-
-        await tx.ledgerTransaction.create({
-          data: {
-            id: ledgerTx.id,
-            description: ledgerTx.description,
-            referenceType: ledgerTx.referenceType,
-            referenceId: ledgerTx.referenceId,
-            entries: {
-              create: ledgerTx.entries.map(e => ({
-                id: e.id,
-                accountId: e.accountId,
-                ledgerAccountId: e.ledgerAccountId,
-                entryType: e.entryType,
-                amount: e.amount.amount,
-                currency: e.amount.currency,
-                sequenceNumber: e.sequenceNumber,
-              })),
-            },
-          },
-        });
+      if (openingFundsId) {
+        await this.ledgerPosting.post(
+          tx,
+          this.doubleEntryService.createTransaction({
+            description: `Initial deposit for ${accountNumber}`,
+            referenceType: 'deposit',
+            referenceId: accountId,
+            entries: [
+              { ledgerAccountId: openingFundsId, entryType: 'debit', amount: initialAmount },
+              { accountId: account.id, entryType: 'credit', amount: initialAmount },
+            ],
+          }),
+        );
       }
 
       await this.auditService.record(
@@ -241,6 +228,7 @@ export class DepositFundsUseCase {
     @Inject(ACCOUNT_REPOSITORY)
     private readonly accountRepository: IAccountRepository,
     private readonly doubleEntryService: DoubleEntryLedgerService,
+    private readonly ledgerPosting: LedgerPostingService,
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
   ) {}
@@ -274,7 +262,7 @@ export class DepositFundsUseCase {
     };
 
     const existingDeposit = await this.prisma.deposit.findUnique({
-      where: { idempotencyKey: dto.idempotencyKey },
+      where: { accountId_idempotencyKey: { accountId, idempotencyKey: dto.idempotencyKey } },
     });
     if (existingDeposit) {
       return replayDeposit(existingDeposit);
@@ -284,14 +272,18 @@ export class DepositFundsUseCase {
       throw new BadRequestException(`Account is ${account.status} and cannot receive deposits`);
     }
 
+    const cashClearingId = await this.ledgerPosting.internalAccountId(
+      'cashClearing',
+      account.currency,
+    );
+    const depositId = randomUUID();
+
     let transactionResult: AccountResponse;
     try {
       transactionResult = await this.prisma.$transaction(async tx => {
         // Row level lock on account to prevent concurrent modifications
-        const [lockedAccount] = await tx.$queryRaw<
-          Array<{ id: string; balance: bigint; version: number; status: string }>
-        >`
-        SELECT id, balance, version, status FROM accounts WHERE id = ${accountId} FOR UPDATE
+        const [lockedAccount] = await tx.$queryRaw<Array<{ id: string; status: string }>>`
+        SELECT id, status FROM accounts WHERE id = ${accountId} FOR UPDATE
       `;
 
         if (!lockedAccount) {
@@ -299,7 +291,7 @@ export class DepositFundsUseCase {
         }
 
         const priorDeposit = await tx.deposit.findUnique({
-          where: { idempotencyKey: dto.idempotencyKey },
+          where: { accountId_idempotencyKey: { accountId, idempotencyKey: dto.idempotencyKey } },
         });
         if (priorDeposit) {
           return replayDeposit(priorDeposit);
@@ -311,61 +303,20 @@ export class DepositFundsUseCase {
           );
         }
 
-        const newBalance = Money.fromMinorUnits(lockedAccount.balance, account.currency).add(
-          depositAmount,
-        ).amount;
+        await this.ledgerPosting.post(
+          tx,
+          this.doubleEntryService.createTransaction({
+            description: dto.description ?? `Deposit to ${account.accountNumber}`,
+            referenceType: 'deposit',
+            referenceId: depositId,
+            entries: [
+              { ledgerAccountId: cashClearingId, entryType: 'debit', amount: depositAmount },
+              { accountId: account.id, entryType: 'credit', amount: depositAmount },
+            ],
+          }),
+        );
 
-        const updatedAccount = await tx.account.update({
-          where: { id: accountId },
-          data: {
-            balance: newBalance,
-            version: lockedAccount.version + 1,
-            updatedAt: new Date(),
-          },
-        });
-
-        const cashClearing = await tx.ledgerAccount.upsert({
-          where: { code_currency: { code: 'cash-clearing', currency: account.currency } },
-          create: {
-            id: randomUUID(),
-            code: 'cash-clearing',
-            name: 'Manual cash deposit clearing',
-            currency: account.currency,
-            accountType: 'asset',
-          },
-          update: {},
-        });
-
-        const ledgerTx = this.doubleEntryService.createTransaction({
-          description: dto.description ?? `Deposit to ${account.accountNumber}`,
-          referenceType: 'deposit',
-          referenceId: account.id,
-          entries: [
-            { ledgerAccountId: cashClearing.id, entryType: 'debit', amount: depositAmount },
-            { accountId: account.id, entryType: 'credit', amount: depositAmount },
-          ],
-        });
-
-        await tx.ledgerTransaction.create({
-          data: {
-            id: ledgerTx.id,
-            description: ledgerTx.description,
-            referenceType: ledgerTx.referenceType,
-            referenceId: ledgerTx.referenceId,
-            entries: {
-              create: ledgerTx.entries.map(e => ({
-                id: e.id,
-                accountId: e.accountId,
-                ledgerAccountId: e.ledgerAccountId,
-                entryType: e.entryType,
-                amount: e.amount.amount,
-                currency: e.amount.currency,
-                sequenceNumber: e.sequenceNumber,
-              })),
-            },
-          },
-        });
-
+        const updatedAccount = await tx.account.findUniqueOrThrow({ where: { id: accountId } });
         const response: AccountResponse = {
           id: updatedAccount.id,
           customerId: updatedAccount.customerId,
@@ -380,7 +331,7 @@ export class DepositFundsUseCase {
 
         await tx.deposit.create({
           data: {
-            id: randomUUID(),
+            id: depositId,
             idempotencyKey: dto.idempotencyKey,
             requestHash,
             accountId,
@@ -416,7 +367,7 @@ export class DepositFundsUseCase {
         error.code === 'P2002'
       ) {
         const racedDeposit = await this.prisma.deposit.findUnique({
-          where: { idempotencyKey: dto.idempotencyKey },
+          where: { accountId_idempotencyKey: { accountId, idempotencyKey: dto.idempotencyKey } },
         });
         if (racedDeposit) {
           return replayDeposit(racedDeposit);

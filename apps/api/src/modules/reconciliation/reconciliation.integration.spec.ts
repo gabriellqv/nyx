@@ -6,6 +6,7 @@ import { AppModule } from '../../app.module';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { AllExceptionsFilter } from '../../common/filters/http-exception.filter';
 import { createTestAccessToken } from '../../testing/auth-test-helper';
+import { corruptBalanceForTest } from '../../testing/financial-fixtures';
 
 describe('Reconciliation Module Integration Tests', () => {
   let app: INestApplication;
@@ -67,7 +68,7 @@ describe('Reconciliation Module Integration Tests', () => {
         customerId,
         accountNumber: 'ACC-REC-A',
         currency: 'USD',
-        balance: 10000n,
+        balance: 0n,
         status: 'active',
       },
     });
@@ -204,11 +205,8 @@ describe('Reconciliation Module Integration Tests', () => {
 
   describe('2. Discrepancy Detection and Alerting', () => {
     it('should detect and flag discrepancy when account balance deviates from ledger entries', async () => {
-      // Artificially tamper with Account A balance directly in DB without a ledger entry
-      await prisma.account.update({
-        where: { id: accountAId },
-        data: { balance: 99999n },
-      });
+      // Simulate a corrupted projection by bypassing the guard that ties balances to the ledger
+      await corruptBalanceForTest(prisma, accountAId, 99999n);
 
       // Run reconciliation
       const res = await request(app.getHttpServer())

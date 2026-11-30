@@ -20,6 +20,7 @@ model Customer {
   name           String
   email          String    @unique
   documentNumber String    @unique @map("document_number")
+  birthDate      DateTime? @map("birth_date") @db.Date
   status         String    @default("active")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
@@ -94,6 +95,9 @@ model LedgerEntry {
   amount         BigInt
   currency        String   @db.VarChar(3)
   sequenceNumber  Int      @map("sequence_number")
+  /// Position in the account history and balance right after this entry; set by the database.
+  accountSequence BigInt?  @map("account_sequence")
+  balanceAfter    BigInt?  @map("balance_after")
   createdAt       DateTime @default(now()) @map("created_at")
 
   transaction   LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
@@ -101,6 +105,7 @@ model LedgerEntry {
   ledgerAccount LedgerAccount?    @relation(fields: [ledgerAccountId], references: [id])
 
   @@unique([transactionId, sequenceNumber])
+  @@unique([accountId, accountSequence])
   @@index([accountId])
   @@index([ledgerAccountId])
   @@index([transactionId])
@@ -109,7 +114,7 @@ model LedgerEntry {
 
 model Transfer {
   id                   String    @id @default(uuid())
-  idempotencyKey       String    @unique @map("idempotency_key")
+  idempotencyKey       String    @map("idempotency_key")
   requestHash          String?   @map("request_hash")
   sourceAccountId      String    @map("source_account_id")
   destinationAccountId String    @map("destination_account_id")
@@ -125,6 +130,7 @@ model Transfer {
   destinationAccount   Account   @relation("DestinationAccount", fields: [destinationAccountId], references: [id])
   reversal              TransferReversal?
 
+  @@unique([sourceAccountId, idempotencyKey])
   @@index([sourceAccountId, createdAt, id])
   @@index([destinationAccountId, createdAt, id])
   @@index([createdAt, id])
@@ -135,7 +141,7 @@ model Transfer {
 model TransferReversal {
   id             String   @id @default(uuid())
   transferId     String   @unique @map("transfer_id")
-  idempotencyKey String   @unique @map("idempotency_key")
+  idempotencyKey String   @map("idempotency_key")
   requestHash    String   @map("request_hash")
   reason         String
   createdAt      DateTime @default(now()) @map("created_at")
@@ -147,7 +153,7 @@ model TransferReversal {
 
 model Deposit {
   id             String   @id @default(uuid())
-  idempotencyKey String   @unique @map("idempotency_key")
+  idempotencyKey String   @map("idempotency_key")
   requestHash    String   @map("request_hash")
   accountId      String   @map("account_id")
   amount         BigInt
@@ -158,6 +164,7 @@ model Deposit {
 
   account Account @relation(fields: [accountId], references: [id], onDelete: Restrict)
 
+  @@unique([accountId, idempotencyKey])
   @@index([accountId, createdAt])
   @@map("deposits")
 }
@@ -279,7 +286,7 @@ model WebhookDelivery {
 
 model Payment {
   id                   String    @id @default(uuid())
-  idempotencyKey       String    @unique @map("idempotency_key")
+  idempotencyKey       String    @map("idempotency_key")
   requestHash          String?   @map("request_hash")
   destinationAccountId String    @map("destination_account_id")
   amount               BigInt
@@ -292,6 +299,7 @@ model Payment {
 
   destinationAccount   Account   @relation(fields: [destinationAccountId], references: [id])
 
+  @@unique([destinationAccountId, idempotencyKey])
   @@index([destinationAccountId, createdAt, id])
   @@index([status])
   @@map("payments")

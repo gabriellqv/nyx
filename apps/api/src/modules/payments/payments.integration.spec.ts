@@ -6,6 +6,7 @@ import { AppModule } from '../../app.module';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { AllExceptionsFilter } from '../../common/filters/http-exception.filter';
 import { createTestAccessToken } from '../../testing/auth-test-helper';
+import { createFundedAccount } from '../../testing/financial-fixtures';
 
 describe('Payments Module Integration Tests', () => {
   let app: INestApplication;
@@ -55,16 +56,11 @@ describe('Payments Module Integration Tests', () => {
       },
     });
 
-    accountId = randomUUID();
-    await prisma.account.create({
-      data: {
-        id: accountId,
-        customerId,
-        accountNumber: 'ACC-PAY-001',
-        currency: 'USD',
-        balance: 10000n,
-        status: 'active',
-      },
+    accountId = await createFundedAccount(prisma, {
+      customerId,
+      accountNumber: 'ACC-PAY-001',
+      currency: 'USD',
+      balance: 10000n,
     });
   });
 

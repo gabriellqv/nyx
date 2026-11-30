@@ -50,8 +50,8 @@ if (!demoPassword || demoPassword.length < 12) {
 const prisma = new PrismaClient();
 
 /**
- * Posts a balanced ledger transaction and applies its effect to customer account balances.
- * Customer accounts are credit-normal: credits increase the balance and debits decrease it.
+ * Posts a balanced ledger transaction. The database applies each customer-account entry to the
+ * account balance (credits increase it, debits decrease it); balances are never written directly.
  */
 async function post(
   tx: Prisma.TransactionClient,
@@ -85,15 +85,6 @@ async function post(
       },
     },
   });
-
-  for (const leg of params.legs) {
-    if (!leg.accountId) continue;
-    const delta = leg.entryType === 'credit' ? leg.amount : -leg.amount;
-    await tx.account.update({
-      where: { id: leg.accountId },
-      data: { balance: { increment: delta }, version: { increment: 1 } },
-    });
-  }
 
   return transactionId;
 }
