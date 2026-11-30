@@ -65,6 +65,16 @@ export function Footer({ className = '', compact = false }: FooterProps): React.
                 {t.footer.doubleEntryInvariants}
               </span>
             </li>
+            <li>
+              <a
+                href={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/docs`}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-nyx-highlight cursor-pointer transition-colors flex items-center gap-1.5"
+              >
+                {t.footer.apiDocs}
+              </a>
+            </li>
           </ul>
         </div>
 

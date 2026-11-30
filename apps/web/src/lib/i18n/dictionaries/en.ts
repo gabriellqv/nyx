@@ -308,6 +308,7 @@ export const en: TranslationDictionary = {
     protocolCol: 'Protocol & Engine',
     ledgerArchitecture: 'Ledger Architecture',
     doubleEntryInvariants: 'Double-Entry Invariants',
+    apiDocs: 'API Documentation (OpenAPI)',
     complianceCol: 'Compliance & Security',
     securityPolicy: 'Security Policy',
     termsOfCustody: 'Terms of Custody',

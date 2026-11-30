@@ -261,10 +261,13 @@ pnpm lint
 pnpm typecheck
 pnpm format:check
 pnpm test
+pnpm test:e2e
 pnpm build
 ```
 
 The test suite is made of integration tests against a real PostgreSQL instance, covering the ledger, idempotency, concurrent transfers and card purchases, auth boundaries, Pix key ownership, the audit trail, webhooks, payments, and reconciliation. I favored integration tests over unit tests here because the interesting failures live at the transaction boundary, not inside a single function.
+
+Browser end-to-end tests run under `@nyx/e2e` with Playwright (`pnpm test:e2e`), testing the real Next.js web application against the NestJS API with an isolated PostgreSQL database (`nyx_e2e`). The automated suites cover unauthenticated landing, customer registration and onboarding, admin fund injection and customer transfers, statement running balances and receipts, virtual cards and Pix key management, and role authorization boundaries protecting admin outbox and reconciliation panels.
 
 ---
 
@@ -312,6 +315,7 @@ Worth being explicit about, because the gaps are part of the project:
 - No card network integration, no PCI scope, no regulatory reporting. Card purchases settle immediately; there is no separate authorization hold, capture, or chargeback flow.
 - Pix is internal to NYX: there is no connection to the central bank directory or settlement system, and phone verification codes are not delivered by SMS.
 - The web console is for inspection and demos, not for operators under load.
+- Browser E2E coverage validates desktop Chromium flows on deterministic seeds; mobile viewports, slow network degradation, and non-Chromium browser engines are not currently run in CI.
 
 ---
 
