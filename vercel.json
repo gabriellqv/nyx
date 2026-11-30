@@ -3,7 +3,8 @@
   "services": {
     "api": {
       "root": "apps/api",
-      "framework": "nestjs"
+      "framework": "nestjs",
+      "buildCommand": "prisma generate && prisma migrate deploy && tsc -p tsconfig.build.json"
     },
     "web": {
       "root": "apps/web",
