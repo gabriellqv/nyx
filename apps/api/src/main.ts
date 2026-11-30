@@ -49,6 +49,14 @@ async function bootstrap(): Promise<void> {
 
   app.useGlobalFilters(new AllExceptionsFilter());
 
+  const apiPrefix =
+    configService.get<string>('API_PREFIX') ?? (process.env.VERCEL ? 'api' : undefined);
+  if (apiPrefix) {
+    app.setGlobalPrefix(apiPrefix, {
+      exclude: ['docs', 'openapi.json', 'health/(.*)', 'metrics'],
+    });
+  }
+
   await app.listen(port);
   pinoLogger.log(`API service successfully listening on port ${port}`);
 }

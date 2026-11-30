@@ -67,7 +67,11 @@ export function Footer({ className = '', compact = false }: FooterProps): React.
             </li>
             <li>
               <a
-                href={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/docs`}
+                href={
+                  process.env.NEXT_PUBLIC_API_URL
+                    ? `${process.env.NEXT_PUBLIC_API_URL}/docs`
+                    : '/docs'
+                }
                 target="_blank"
                 rel="noreferrer"
                 className="hover:text-nyx-highlight cursor-pointer transition-colors flex items-center gap-1.5"
