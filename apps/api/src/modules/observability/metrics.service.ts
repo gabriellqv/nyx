@@ -21,6 +21,9 @@ export class MetricsService {
     const pendingOutboxCount = await this.prisma.outboxEvent.count({
       where: { status: 'pending' },
     });
+    const failedOutboxCount = await this.prisma.outboxEvent.count({
+      where: { status: 'failed' },
+    });
     const totalTransfers = await this.prisma.transfer.count();
     const totalPayments = await this.prisma.payment.count();
     const totalAccounts = await this.prisma.account.count();
@@ -41,6 +44,10 @@ export class MetricsService {
       '# HELP nyx_outbox_pending_events Number of pending transactional outbox events awaiting dispatch.',
       '# TYPE nyx_outbox_pending_events gauge',
       `nyx_outbox_pending_events ${pendingOutboxCount}`,
+      '',
+      '# HELP nyx_outbox_failed_events Number of outbox events that used every delivery attempt and await an admin replay.',
+      '# TYPE nyx_outbox_failed_events gauge',
+      `nyx_outbox_failed_events ${failedOutboxCount}`,
       '',
       '# HELP nyx_financial_transfers_total Total number of posted financial transfers.',
       '# TYPE nyx_financial_transfers_total counter',

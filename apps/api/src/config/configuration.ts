@@ -23,6 +23,18 @@ export const environmentSchema = z
       .string()
       .regex(/^[a-fA-F0-9]{64}$/)
       .optional(),
+    /** How long the outbox worker sleeps when the previous batch was not full. */
+    OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(10).max(600_000).default(1000),
+    /** Events claimed per dispatch batch, by the worker and by POST /webhooks/dispatch. */
+    OUTBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(50),
+    /** How long a claimed event stays locked before another dispatcher may reclaim it. */
+    OUTBOX_LEASE_MS: z.coerce.number().int().min(1000).max(3_600_000).default(120_000),
+    /** Delivery attempts before an event moves to the `failed` (dead-letter) state. */
+    OUTBOX_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(100).default(8),
+    /** Upper bound for the jittered exponential retry delay. */
+    OUTBOX_RETRY_MAX_DELAY_MS: z.coerce.number().int().min(1000).max(86_400_000).default(300_000),
+    /** How long the worker waits for the in-flight batch when asked to stop. */
+    OUTBOX_SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(0).max(600_000).default(25_000),
   })
   .superRefine((config, context) => {
     if (config.NODE_ENV !== 'test' && !config.JWT_SECRET) {

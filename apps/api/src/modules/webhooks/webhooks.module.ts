@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
 import { WebhookService } from './webhook.service';
-import { WebhookDispatcher } from './webhook-dispatcher.service';
+import { WebhookDeliveryModule } from './webhook-delivery.module';
+import { OutboxEventsService } from './outbox-events.service';
 import { WebhooksController } from './presentation/webhooks.controller';
 
 @Module({
+  imports: [WebhookDeliveryModule],
   controllers: [WebhooksController],
-  providers: [WebhookService, WebhookDispatcher],
-  exports: [WebhookService, WebhookDispatcher],
+  providers: [WebhookService, OutboxEventsService],
+  exports: [WebhookService, WebhookDeliveryModule],
 })
 export class WebhooksModule {}

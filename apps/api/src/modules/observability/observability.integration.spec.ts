@@ -34,6 +34,7 @@ describe('Observability and Metrics Integration Tests', () => {
       expect(res.text).toContain('process_uptime_seconds');
       expect(res.text).toContain('nodejs_heap_used_bytes');
       expect(res.text).toContain('nyx_outbox_pending_events');
+      expect(res.text).toContain('nyx_outbox_failed_events');
       expect(res.text).toContain('nyx_financial_transfers_total');
       expect(res.text).toContain('nyx_financial_payments_total');
       expect(res.text).toContain('nyx_accounts_total');
