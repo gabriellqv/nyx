@@ -71,7 +71,20 @@ Monetary JSON values are decimal strings in currency minor units. Requests accep
 
 ### Transactional outbox
 
-Events are written to an `Outbox` table in the same transaction that commits the ledger change. Dispatchers claim rows with leases and PostgreSQL `SKIP LOCKED`, sign payloads with HMAC-SHA256, and retry failed endpoints without resending successful deliveries. Delivery is at-least-once: the delivery ID stays stable across retries, and consumers should deduplicate by that ID.
+Events are written to an `Outbox` table in the same transaction that commits the ledger change. A separate worker process (`dist/worker.js`, no HTTP server) polls the table, claims due rows in batches with leases and PostgreSQL `SKIP LOCKED`, signs payloads with HMAC-SHA256, and retries failed endpoints without resending successful deliveries. Several workers can run side by side; a row is held by one of them at a time, and a lease that is not renewed lets another worker reclaim the row after a crash. After a full batch the worker polls again right away; otherwise it sleeps for the poll interval. On `SIGTERM` or `SIGINT` it stops claiming, lets the batch in flight finish (up to a shutdown timeout), and exits.
+
+A failed attempt puts the event back in the queue with exponential backoff and full jitter: the delay is random between zero and `min(OUTBOX_RETRY_MAX_DELAY_MS, 1 s × 2^attempt)`, so endpoints that come back are not hit by every waiting event at once. After `OUTBOX_MAX_ATTEMPTS` attempts the event stays in the `failed` state, which is the dead letter. `nyx_outbox_failed_events` on `/metrics` counts them, `GET /webhooks/events?status=failed` lists them, and `POST /webhooks/events/:id/retry` puts one back in the queue with a fresh attempt budget. Both routes are admin-only, and every replay is written to the audit log. A replay only resends to endpoints that have not yet received the event.
+
+| Variable                     | Default | Meaning                                                                           |
+| ---------------------------- | ------- | --------------------------------------------------------------------------------- |
+| `OUTBOX_POLL_INTERVAL_MS`    | 1000    | Sleep between polls when the last batch was not full                              |
+| `OUTBOX_BATCH_SIZE`          | 50      | Events claimed per batch (1–500); `POST /webhooks/dispatch` uses it too           |
+| `OUTBOX_LEASE_MS`            | 120000  | How long a claimed event stays locked before it can be reclaimed                  |
+| `OUTBOX_MAX_ATTEMPTS`        | 8       | Attempts before an event is dead-lettered; stored on the event when it is written |
+| `OUTBOX_RETRY_MAX_DELAY_MS`  | 300000  | Cap for the retry delay                                                           |
+| `OUTBOX_SHUTDOWN_TIMEOUT_MS` | 25000   | How long shutdown waits for the batch in flight                                   |
+
+Delivery is at-least-once: a worker that dies after an endpoint accepted a request but before the result was recorded sends it again. The delivery ID stays stable across retries, and consumers should deduplicate by that ID. `POST /webhooks/dispatch` still runs a single batch on demand.
 
 ### Reconciliation
 
@@ -106,21 +119,22 @@ nyx/
 │   │       ├── common/        # filters, interceptors, correlation middleware
 │   │       ├── config/        # environment validation
 │   │       ├── infrastructure/# Prisma client and database wiring
-│   │       └── modules/
-│   │           ├── accounts/       # account lifecycle and balances
-│   │           ├── audit/          # append-only audit trail
-│   │           ├── auth/           # sessions, token rotation, and role guards
-│   │           ├── cards/          # debit cards and purchase authorization
-│   │           ├── customers/      # customer profiles
-│   │           ├── health/         # liveness and readiness
-│   │           ├── ledger/         # double-entry core
-│   │           ├── observability/  # Prometheus metrics
-│   │           ├── outbox/         # transactional outbox
-│   │           ├── payments/       # incoming payments
-│   │           ├── pix/            # Pix keys, directory lookup, and Pix transfers
-│   │           ├── reconciliation/ # balance verification
-│   │           ├── transfers/      # atomic transfers
-│   │           └── webhooks/       # registration and HMAC delivery
+│   │       ├── modules/
+│   │       │   ├── accounts/       # account lifecycle and balances
+│   │       │   ├── audit/          # append-only audit trail
+│   │       │   ├── auth/           # sessions, token rotation, and role guards
+│   │       │   ├── cards/          # debit cards and purchase authorization
+│   │       │   ├── customers/      # customer profiles
+│   │       │   ├── health/         # liveness and readiness
+│   │       │   ├── ledger/         # double-entry core
+│   │       │   ├── observability/  # Prometheus metrics
+│   │       │   ├── outbox/         # transactional outbox
+│   │       │   ├── payments/       # incoming payments
+│   │       │   ├── pix/            # Pix keys, directory lookup, and Pix transfers
+│   │       │   ├── reconciliation/ # balance verification
+│   │       │   ├── transfers/      # atomic transfers
+│   │       │   └── webhooks/       # registration and HMAC delivery
+│   │       └── worker/        # outbox worker process (entry point: src/worker.ts)
 │   └── web/                   # Next.js console
 │       └── src/
 │           ├── app/           # routes
@@ -195,6 +209,14 @@ pnpm db:seed
 pnpm dev
 ```
 
+`pnpm dev` does not deliver webhooks. To dispatch outbox events, run the worker in a second terminal:
+
+```bash
+pnpm --filter @nyx/api dev:worker
+```
+
+Without it, events wait in the outbox until the worker runs or an admin calls `POST /webhooks/dispatch`.
+
 Set `NYX_ADMIN_EMAIL` and `NYX_ADMIN_PASSWORD` before running `admin:create`. Public registration always creates an unprivileged user and cannot assign roles or customer ownership.
 
 `pnpm db:seed` creates demonstration customers, accounts, transfers, a card, and Pix keys, and refuses to run in production. Every balance it creates comes from a balanced ledger posting, and the script finishes by reconciling all accounts. Set `NYX_DEMO_PASSWORD` (at least 12 characters) first; the demo customer signs in as `NYX_DEMO_EMAIL`, `cliente@nyx.local` by default. Running it again writes nothing.
@@ -233,7 +255,7 @@ The restore target must already exist and be empty. CI creates a disposable targ
 
 ### Containers
 
-`docker-compose.prod.yml` runs the production images locally. A one-off `migrate` service applies pending migrations and must finish successfully before the API starts; the web console waits for the API to report ready.
+`docker-compose.prod.yml` runs the production images locally. A one-off `migrate` service applies pending migrations and must finish successfully before the API and the worker start; the web console waits for the API to report ready. The `worker` service runs the API image with `node dist/worker.js`, opens no ports, and gets 30 seconds to finish its current batch when stopped.
 
 ```bash
 POSTGRES_PASSWORD=... DATABASE_URL=postgresql://nyx_prod_user:...@postgres:5432/nyx_prod \
@@ -245,7 +267,7 @@ docker compose -f docker-compose.prod.yml up --build
 - `NEXT_PUBLIC_API_URL` is inlined into the browser bundle when the web image is built, so it is a build argument. Setting it on a running container has no effect.
 - Host ports default to 3000 (API) and 3001 (web) and can be changed with `API_PORT` and `WEB_PORT`.
 
-`infrastructure/scripts/smoke-test-containers.sh` builds the images, starts the stack with throwaway secrets, and checks that migrations ran, the API is ready and rejects anonymous requests, the web bundle points at the configured API, and neither image ships environment files, test code, or runs as root. CI runs it on every pull request.
+`infrastructure/scripts/smoke-test-containers.sh` builds the images, starts the stack with throwaway secrets, and checks that migrations ran, the API is ready and rejects anonymous requests, the outbox worker is running, the web bundle points at the configured API, and neither image ships environment files, test code, or runs as root. CI runs it on every pull request.
 
 The container release workflow validates the Terraform and publishes the API, migration, and web images to GHCR. It does not deploy the application. Terraform currently describes a partial VPC, RDS PostgreSQL instance, and ALB foundation; it does not define ECS task definitions, ECS services, Secrets Manager, or a complete production network path.
 
@@ -256,7 +278,7 @@ The container release workflow validates the Terraform and publishes the API, mi
 Worth being explicit about, because the gaps are part of the project:
 
 - Single region, single currency, no sharding. Correctness was the goal, not throughput.
-- The outbox dispatcher is a polling worker. At real volume this becomes a queue or a CDC pipeline.
+- The outbox worker polls PostgreSQL, and endpoints within a batch are called one at a time, so one slow endpoint delays the rest of its batch. At real volume this becomes a queue or a CDC pipeline. Dead-lettered events are replayed one at a time by hand; there is no bulk replay and no alerting on the failed count.
 - Terraform is a partial infrastructure blueprint and has not been applied to AWS.
 - CI does not deploy staging or production workloads; published container images are artifacts only.
 - Refresh token reuse detection has no grace period: two browser tabs refreshing the same session at the same moment end it, and the user signs in again. There is no multi-factor authentication yet.

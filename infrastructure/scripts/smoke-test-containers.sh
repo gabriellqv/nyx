@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the production images, starts the production Compose stack with throwaway secrets,
-# and checks that migrations run, the API becomes ready, and the web console serves pages.
+# and checks that migrations run, the API becomes ready, the outbox worker is running, and the
+# web console serves pages.
 set -euo pipefail
 
 PROJECT="nyx-smoke-${RANDOM}"
@@ -23,7 +24,7 @@ cleanup() {
   status=$?
   if [ "${status}" -ne 0 ]; then
     "${COMPOSE[@]}" ps -a || true
-    "${COMPOSE[@]}" logs --no-color --tail 80 migrate api web || true
+    "${COMPOSE[@]}" logs --no-color --tail 80 migrate api worker web || true
   fi
   "${COMPOSE[@]}" down -v --remove-orphans --rmi local >/dev/null 2>&1 || true
   exit "${status}"
@@ -68,6 +69,27 @@ else
   echo "failed: web bundle does not contain NEXT_PUBLIC_API_URL" >&2
   exit 1
 fi
+
+worker_started=false
+for _ in $(seq 1 30); do
+  worker_running=$(docker inspect --format '{{.State.Running}}' "$("${COMPOSE[@]}" ps -a -q worker)")
+  if [ "${worker_running}" != "true" ]; then
+    echo "failed: outbox worker container is not running" >&2
+    exit 1
+  fi
+  # Captured first: with pipefail, grep -q closing the pipe early would fail the whole pipeline.
+  worker_logs=$("${COMPOSE[@]}" logs --no-color worker)
+  if grep -q 'Outbox worker started' <<<"${worker_logs}"; then
+    worker_started=true
+    break
+  fi
+  sleep 2
+done
+if [ "${worker_started}" != "true" ]; then
+  echo "failed: outbox worker did not log its start" >&2
+  exit 1
+fi
+echo "ok: outbox worker is running"
 
 if "${COMPOSE[@]}" exec -T api sh -c 'test ! -e .env && test ! -d dist/testing && test -z "$(find dist -name "*.spec.js")"'; then
   echo "ok: API image contains no environment files or test code"

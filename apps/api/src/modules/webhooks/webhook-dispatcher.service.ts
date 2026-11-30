@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHmac, randomUUID } from 'node:crypto';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { OutboxService, OutboxRecord } from '../outbox/outbox.service';
+import { OUTBOX_SETTINGS, type OutboxSettings } from '../outbox/outbox-settings';
 import { postWebhookRequest, resolveWebhookTarget } from './webhook-target';
 import { decryptWebhookSecret } from './webhook-secret';
 
@@ -14,6 +15,22 @@ export interface DispatchResult {
   error?: string | undefined;
 }
 
+/**
+ * What happened to one claimed event: delivered everywhere, scheduled for another attempt,
+ * moved to the dead-letter state, or abandoned because the lease was lost to another dispatcher.
+ */
+type EventOutcome = 'published' | 'retry_scheduled' | 'dead_lettered' | 'lease_lost';
+
+export interface DispatchBatchResult {
+  /** Events claimed in this batch. */
+  processedCount: number;
+  publishedCount: number;
+  /** Events whose attempt failed, whether a retry was scheduled or they were dead-lettered. */
+  failedCount: number;
+  deadLetteredCount: number;
+  results: DispatchResult[];
+}
+
 @Injectable()
 export class WebhookDispatcher {
   private readonly logger = new Logger(WebhookDispatcher.name);
@@ -21,6 +38,7 @@ export class WebhookDispatcher {
   constructor(
     private readonly prisma: PrismaService,
     private readonly outboxService: OutboxService,
+    @Inject(OUTBOX_SETTINGS) private readonly settings: OutboxSettings,
   ) {}
 
   /**
@@ -35,9 +53,15 @@ export class WebhookDispatcher {
    * Dispatches a single outbox event to all matching webhook subscriber endpoints.
    */
   async dispatchEvent(event: OutboxRecord): Promise<DispatchResult[]> {
+    return (await this.deliverEvent(event)).results;
+  }
+
+  private async deliverEvent(
+    event: OutboxRecord,
+  ): Promise<{ outcome: EventOutcome; results: DispatchResult[] }> {
     const workerId = event.lockedBy;
     if (!workerId) {
-      return [];
+      return { outcome: 'lease_lost', results: [] };
     }
 
     const endpoints = await this.prisma.webhookEndpoint.findMany({
@@ -49,8 +73,8 @@ export class WebhookDispatcher {
 
     if (endpoints.length === 0) {
       this.logger.debug(`No webhook subscribers found for event ${event.eventType}`);
-      await this.outboxService.markPublished(event.id, workerId);
-      return [];
+      const published = await this.outboxService.markPublished(event.id, workerId);
+      return { outcome: published ? 'published' : 'lease_lost', results: [] };
     }
 
     const results: DispatchResult[] = [];
@@ -70,7 +94,7 @@ export class WebhookDispatcher {
       }
 
       if (!(await this.outboxService.extendLease(event.id, workerId))) {
-        return results;
+        return { outcome: 'lease_lost', results };
       }
 
       const delivery = await this.prisma.webhookDelivery.upsert({
@@ -158,40 +182,60 @@ export class WebhookDispatcher {
     }
 
     if (hasFailure) {
-      await this.outboxService.markFailed(
+      const outcome = await this.outboxService.markFailed(
         event.id,
         workerId,
         `One or more webhook deliveries failed for event ${event.id}`,
       );
-    } else {
-      await this.outboxService.markPublished(event.id, workerId);
+      return { outcome: outcome ?? 'lease_lost', results };
     }
 
-    return results;
+    const published = await this.outboxService.markPublished(event.id, workerId);
+    return { outcome: published ? 'published' : 'lease_lost', results };
   }
 
   /**
-   * Processes all currently pending outbox events and dispatches them to webhooks.
+   * Claims one batch of due outbox events and dispatches each to its webhook subscribers.
+   * Batch size and lease length come from the outbox settings unless overridden.
    */
-  async dispatchPending(): Promise<{ processedCount: number; results: DispatchResult[] }> {
+  async dispatchPending(batchSize: number = this.settings.batchSize): Promise<DispatchBatchResult> {
     const workerId = randomUUID();
-    const pendingEvents = await this.outboxService.claimPending(50, workerId);
-    const allResults: DispatchResult[] = [];
+    const pendingEvents = await this.outboxService.claimPending(
+      batchSize,
+      workerId,
+      this.settings.leaseMs,
+    );
+    const batch: DispatchBatchResult = {
+      processedCount: pendingEvents.length,
+      publishedCount: 0,
+      failedCount: 0,
+      deadLetteredCount: 0,
+      results: [],
+    };
 
     for (const event of pendingEvents) {
+      let outcome: EventOutcome;
       try {
-        const results = await this.dispatchEvent(event);
-        allResults.push(...results);
+        const delivered = await this.deliverEvent(event);
+        batch.results.push(...delivered.results);
+        outcome = delivered.outcome;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        await this.outboxService.markFailed(event.id, workerId, message);
         this.logger.error(`Outbox event ${event.id} dispatch failed`, message);
+        outcome =
+          (await this.outboxService.markFailed(event.id, workerId, message)) ?? 'lease_lost';
+      }
+
+      if (outcome === 'published') {
+        batch.publishedCount += 1;
+      } else if (outcome === 'retry_scheduled' || outcome === 'dead_lettered') {
+        batch.failedCount += 1;
+        if (outcome === 'dead_lettered') {
+          batch.deadLetteredCount += 1;
+        }
       }
     }
 
-    return {
-      processedCount: pendingEvents.length,
-      results: allResults,
-    };
+    return batch;
   }
 }

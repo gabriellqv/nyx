@@ -58,6 +58,32 @@ services:
     networks:
       - nyx-network
 
+  # Delivers outbox events to webhook endpoints. Same image as the API, no HTTP server.
+  worker:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.api
+      target: runner
+    container_name: nyx-worker-prod
+    command: ['node', 'dist/worker.js']
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      WEBHOOK_SECRET_ENCRYPTION_KEY: ${WEBHOOK_SECRET_ENCRYPTION_KEY:?WEBHOOK_SECRET_ENCRYPTION_KEY is required}
+      CARD_VERIFICATION_KEY: ${CARD_VERIFICATION_KEY:?CARD_VERIFICATION_KEY is required}
+    # The image's health check probes the API port, which the worker does not open.
+    healthcheck:
+      disable: true
+    # Leaves room for the in-flight batch (OUTBOX_SHUTDOWN_TIMEOUT_MS, 25 s by default).
+    stop_grace_period: 30s
+    networks:
+      - nyx-network
+
   web:
     build:
       context: .

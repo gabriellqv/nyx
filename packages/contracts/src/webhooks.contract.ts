@@ -1,14 +1,15 @@
 import { z } from 'zod';
 
 /**
- * Supported outbound webhook notification event types.
+ * Event types an endpoint can subscribe to: every event the API writes to the outbox, or `*`.
  */
 export const webhookEventTypeSchema = z.enum([
   '*',
   'transfer.posted',
   'transfer.reversed',
   'payment.completed',
-  'account.created',
+  'card.purchase.approved',
+  'customer.onboarded',
 ]);
 export type WebhookEventType = z.infer<typeof webhookEventTypeSchema>;
 

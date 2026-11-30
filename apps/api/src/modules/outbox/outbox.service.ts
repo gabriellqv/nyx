@@ -1,7 +1,15 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
+import { computeRetryDelayMs } from './outbox-backoff';
+import { OUTBOX_SETTINGS, type OutboxSettings } from './outbox-settings';
+
+/**
+ * Result of recording a failed delivery attempt: scheduled for another attempt, or moved to the
+ * `failed` dead-letter state because the attempt budget is used up.
+ */
+export type OutboxFailureOutcome = 'retry_scheduled' | 'dead_lettered';
 
 export interface CreateOutboxEventParams {
   eventType: string;
@@ -31,7 +39,10 @@ export interface OutboxRecord {
 export class OutboxService {
   private readonly logger = new Logger(OutboxService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(OUTBOX_SETTINGS) private readonly settings: OutboxSettings,
+  ) {}
 
   /**
    * Atomically records an outbox event.
@@ -53,7 +64,7 @@ export class OutboxService {
         payload: JSON.stringify(params.payload),
         status: 'pending',
         retryCount: 0,
-        maxRetries: 5,
+        maxRetries: this.settings.maxAttempts,
         nextRetryAt: new Date(),
       },
     });
@@ -69,9 +80,9 @@ export class OutboxService {
    * Fetches pending events eligible for dispatching.
    */
   async claimPending(
-    limit = 50,
+    limit = this.settings.batchSize,
     workerId = randomUUID(),
-    leaseMilliseconds = 120_000,
+    leaseMilliseconds = this.settings.leaseMs,
   ): Promise<OutboxRecord[]> {
     const now = new Date();
     const expiredBefore = new Date(now.getTime() - leaseMilliseconds);
@@ -139,19 +150,27 @@ export class OutboxService {
   }
 
   /**
-   * Marks an outbox event as failed, scheduling exponential backoff retry.
+   * Records a failed delivery attempt. While attempts remain, the event goes back to `pending`
+   * with a jittered exponential delay; once the budget is used up it stays `failed` (dead letter)
+   * until an administrator requeues it. Returns null when this dispatcher no longer owns the lease.
    */
-  async markFailed(id: string, workerId: string, errorMessage: string): Promise<boolean> {
+  async markFailed(
+    id: string,
+    workerId: string,
+    errorMessage: string,
+  ): Promise<OutboxFailureOutcome | null> {
     return this.prisma.$transaction(async tx => {
       const event = await tx.outboxEvent.findFirst({
         where: { id, status: 'processing', lockedBy: workerId },
       });
-      if (!event) return false;
+      if (!event) return null;
 
       const nextRetryCount = event.retryCount + 1;
       const isExhausted = nextRetryCount >= event.maxRetries;
-      const backoffSeconds = Math.min(Math.pow(2, nextRetryCount), 60);
-      const nextRetryAt = new Date(Date.now() + backoffSeconds * 1000);
+      const delayMs = isExhausted
+        ? 0
+        : computeRetryDelayMs(nextRetryCount, this.settings.retryMaxDelayMs);
+      const nextRetryAt = new Date(Date.now() + delayMs);
 
       await tx.outboxEvent.update({
         where: { id },
@@ -165,10 +184,34 @@ export class OutboxService {
         },
       });
 
+      if (isExhausted) {
+        this.logger.error(
+          `Outbox event ${id} moved to dead letter after ${nextRetryCount}/${event.maxRetries} attempts: ${errorMessage}`,
+        );
+        return 'dead_lettered';
+      }
+
       this.logger.warn(
-        `Outbox event ${id} delivery failed (attempt ${nextRetryCount}/${event.maxRetries}): ${errorMessage}`,
+        `Outbox event ${id} delivery failed (attempt ${nextRetryCount}/${event.maxRetries}), next attempt in ${delayMs}ms: ${errorMessage}`,
       );
-      return true;
+      return 'retry_scheduled';
+    });
+  }
+
+  /**
+   * Lists events newest first, optionally filtered by status, with cursor pagination.
+   * Fetches one extra row so the caller can tell whether another page exists.
+   */
+  async listEvents(params: {
+    status?: string | undefined;
+    limit: number;
+    cursor?: string | undefined;
+  }): Promise<OutboxRecord[]> {
+    return this.prisma.outboxEvent.findMany({
+      where: params.status ? { status: params.status } : {},
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: params.limit + 1,
+      ...(params.cursor ? { cursor: { id: params.cursor }, skip: 1 } : {}),
     });
   }
 }
