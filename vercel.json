@@ -32,6 +32,12 @@
       }
     },
     {
+      "source": "/health",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
       "source": "/health/(.*)",
       "destination": {
         "service": "api"
@@ -39,6 +45,12 @@
     },
     {
       "source": "/metrics",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/api",
       "destination": {
         "service": "api"
       }

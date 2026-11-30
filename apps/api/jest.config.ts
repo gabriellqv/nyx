@@ -7,6 +7,7 @@ const config: Config = {
   transform: {
     '^.+\\.tsx?$': 'ts-jest',
   },
+  setupFiles: ['<rootDir>/src/testing/setup-env.ts'],
   testEnvironment: 'node',
   testTimeout: 30000,
 };
