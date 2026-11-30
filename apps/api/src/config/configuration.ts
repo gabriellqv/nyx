@@ -23,6 +23,8 @@ export const environmentSchema = z
       .string()
       .regex(/^[a-fA-F0-9]{64}$/)
       .optional(),
+    /** Global path prefix for API routes (e.g. 'api'). Defaults to 'api' when running on Vercel. */
+    API_PREFIX: z.string().optional(),
     /** How long the outbox worker sleeps when the previous batch was not full. */
     OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(10).max(600_000).default(1000),
     /** Events claimed per dispatch batch, by the worker and by POST /webhooks/dispatch. */
