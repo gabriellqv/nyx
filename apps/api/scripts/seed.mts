@@ -164,13 +164,13 @@ async function seed(): Promise<void> {
         update: {},
       });
 
-      // 2. Customers
+      // 2. Customers (100% fictional test data)
       const customersToEnsure = [
         {
           id: ids.customers.gabriel,
           name: 'Gabriel Queiroz',
           email: GABRIEL_EMAIL,
-          documentNumber: '39281746520',
+          documentNumber: '12345678909',
           birthDate: new Date('1998-05-15'),
           status: 'active',
         },
@@ -178,7 +178,7 @@ async function seed(): Promise<void> {
           id: ids.customers.marina,
           name: 'Marina Costa',
           email: MARINA_EMAIL,
-          documentNumber: '52998224725',
+          documentNumber: '98765432100',
           birthDate: new Date('1994-08-20'),
           status: 'active',
         },
@@ -186,7 +186,7 @@ async function seed(): Promise<void> {
           id: ids.customers.rafael,
           name: 'Rafael Mendes',
           email: 'rafael@nyx.local',
-          documentNumber: '11144477735',
+          documentNumber: '11122233396',
           birthDate: new Date('1992-03-10'),
           status: 'active',
         },
@@ -203,7 +203,11 @@ async function seed(): Promise<void> {
       for (const customer of customersToEnsure) {
         const existing = await tx.customer.findFirst({
           where: {
-            OR: [{ documentNumber: customer.documentNumber }, { email: customer.email }],
+            OR: [
+              { id: customer.id },
+              { email: customer.email },
+              ...(customer.email === MARINA_EMAIL ? [{ email: 'cliente@nyx.local' }] : []),
+            ],
           },
         });
         if (!existing) {
@@ -218,21 +222,31 @@ async function seed(): Promise<void> {
               createdAt: at(45),
             },
           });
+        } else {
+          // Always ensure the document and email match strictly fictitious test values
+          await tx.customer.update({
+            where: { id: existing.id },
+            data: {
+              documentNumber: customer.documentNumber,
+              email: customer.email,
+              name: customer.name,
+            },
+          });
         }
       }
 
-      // Re-fetch resolved customer IDs
+      // Re-fetch resolved customer records by email
       const gabrielCustomer = await tx.customer.findFirstOrThrow({
-        where: { documentNumber: '39281746520' },
+        where: { email: GABRIEL_EMAIL },
       });
       const marinaCustomer = await tx.customer.findFirstOrThrow({
-        where: { documentNumber: '52998224725' },
+        where: { email: MARINA_EMAIL },
       });
       const rafaelCustomer = await tx.customer.findFirstOrThrow({
-        where: { documentNumber: '11144477735' },
+        where: { email: 'rafael@nyx.local' },
       });
       const bakeryCustomer = await tx.customer.findFirstOrThrow({
-        where: { documentNumber: '11222333000181' },
+        where: { email: 'financeiro@padaria-aurora.example.com' },
       });
 
       // 3. Users
@@ -396,20 +410,35 @@ async function seed(): Promise<void> {
       const rafaelCheckingId = resolvedAccounts.get('0001-100003-0')!;
       const bakeryCheckingId = resolvedAccounts.get('0001-100004-9')!;
 
-      // 5. Pix Keys
+      // 5. Pix Keys (100% fictional test data)
+      // Purge any legacy non-canonical test keys
+      await tx.pixKey.deleteMany({
+        where: {
+          keyValue: {
+            in: [
+              '39281746520',
+              '52998224725',
+              '11144477735',
+              '+5511998765432',
+              '+5511988887777',
+            ],
+          },
+        },
+      });
+
       const pixKeysToEnsure = [
-        // Gabriel
+        // Gabriel (100% fictional test data)
         { accountId: gabrielCheckingId, keyType: 'email', keyValue: GABRIEL_EMAIL },
-        { accountId: gabrielCheckingId, keyType: 'cpf', keyValue: '39281746520' },
-        { accountId: gabrielCheckingId, keyType: 'phone', keyValue: '+5511998765432' },
+        { accountId: gabrielCheckingId, keyType: 'cpf', keyValue: '12345678909' },
+        { accountId: gabrielCheckingId, keyType: 'phone', keyValue: '+5511900000001' },
         { accountId: gabrielCheckingId, keyType: 'random', keyValue: 'e5a1b2c3-4d5e-6f7a-8b9c-0d1e2f3a4b01' },
-        // Marina
+        // Marina (100% fictional test data)
         { accountId: marinaCheckingId, keyType: 'email', keyValue: MARINA_EMAIL },
-        { accountId: marinaCheckingId, keyType: 'cpf', keyValue: '52998224725' },
-        { accountId: marinaCheckingId, keyType: 'phone', keyValue: '+5511988887777' },
+        { accountId: marinaCheckingId, keyType: 'cpf', keyValue: '98765432100' },
+        { accountId: marinaCheckingId, keyType: 'phone', keyValue: '+5511900000002' },
         { accountId: marinaCheckingId, keyType: 'random', keyValue: 'e5a1b2c3-4d5e-6f7a-8b9c-0d1e2f3a4b02' },
         // Rafael & Bakery
-        { accountId: rafaelCheckingId, keyType: 'cpf', keyValue: '11144477735' },
+        { accountId: rafaelCheckingId, keyType: 'cpf', keyValue: '11122233396' },
         { accountId: bakeryCheckingId, keyType: 'random', keyValue: 'e5a1b2c3-4d5e-6f7a-8b9c-0d1e2f3a4b03' },
       ];
 

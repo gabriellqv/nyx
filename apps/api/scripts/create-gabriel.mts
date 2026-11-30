@@ -84,13 +84,14 @@ async function main() {
   const email = (process.env.GABRIEL_EMAIL ?? 'gabriel@nyx.app').trim().toLowerCase();
   const password = process.env.GABRIEL_PASSWORD ?? 'Gabriel2026!#Nyx';
   const name = 'Gabriel Queiroz';
-  const documentNumber = '39281746520';
+  const documentNumber = '12345678909';
+  const phoneNumber = '+5511900000001';
 
   console.log(`Provisioning complete account for ${name} (${email})...`);
 
   const existingUser = await prisma.user.findUnique({ where: { email } });
   if (existingUser) {
-    console.log(`User ${email} already exists. Updating password...`);
+    console.log(`User ${email} already exists. Updating password and fictitious test data...`);
     await prisma.user.update({
       where: { email },
       data: {
@@ -98,7 +99,45 @@ async function main() {
         role: 'admin',
       },
     });
-    console.log(`Password updated for ${email}. Sign in with: ${password}`);
+    if (existingUser.customerId) {
+      await prisma.customer.update({
+        where: { id: existingUser.customerId },
+        data: { documentNumber },
+      });
+      const checking = await prisma.account.findFirst({
+        where: { customerId: existingUser.customerId, type: 'checking' },
+      });
+      if (checking) {
+        await prisma.pixKey.deleteMany({
+          where: {
+            keyValue: { in: ['39281746520', '+5511998765432'] },
+          },
+        });
+        await prisma.pixKey.upsert({
+          where: { keyValue: documentNumber },
+          create: {
+            id: randomUUID(),
+            accountId: checking.id,
+            keyType: 'cpf',
+            keyValue: documentNumber,
+            status: 'active',
+          },
+          update: {},
+        });
+        await prisma.pixKey.upsert({
+          where: { keyValue: phoneNumber },
+          create: {
+            id: randomUUID(),
+            accountId: checking.id,
+            keyType: 'phone',
+            keyValue: phoneNumber,
+            status: 'active',
+          },
+          update: {},
+        });
+      }
+    }
+    console.log(`Password and test data updated for ${email}. Sign in with: ${password}`);
     await reconcile();
     return;
   }
@@ -232,7 +271,7 @@ async function main() {
             id: randomUUID(),
             accountId: checkingAccountId,
             keyType: 'phone',
-            keyValue: '+5511998765432',
+            keyValue: phoneNumber,
             status: 'active',
           },
           {
@@ -382,7 +421,7 @@ async function main() {
   console.log(`Role: admin`);
   console.log(`Accounts: Conta Corrente (0001-200001-0), Conta Reserva (0001-200002-8)`);
   console.log(`Cards: NYX EXECUTIVE BLACK (**** 9012)`);
-  console.log(`Pix: ${email}, ${documentNumber}, +5511998765432`);
+  console.log(`Pix: ${email}, ${documentNumber}, ${phoneNumber}`);
 
   await reconcile();
 }
