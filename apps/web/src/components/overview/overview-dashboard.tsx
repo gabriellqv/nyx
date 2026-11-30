@@ -41,7 +41,11 @@ export function OverviewDashboard(): React.JSX.Element {
 
       {isAdmin && <DepositForm accounts={accounts} amountInputId={DEPOSIT_AMOUNT_INPUT_ID} />}
 
-      <RecentTransfers transfers={transfers} loading={transfersQuery.isPending} />
+      <RecentTransfers
+        transfers={transfers}
+        accounts={accounts}
+        loading={transfersQuery.isPending}
+      />
     </div>
   );
 }

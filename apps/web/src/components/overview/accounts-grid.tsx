@@ -176,7 +176,6 @@ export function AccountsGrid({
                     {t.accounts.availableBalance}
                   </th>
                   <th className="py-3 px-4 font-medium text-center">{t.accounts.thStatus}</th>
-                  <th className="py-3 px-4 font-medium">{t.accounts.thLedgerId}</th>
                   <th className="py-3 px-4 font-medium text-right">{t.accounts.thIntegrity}</th>
                 </tr>
               </thead>
@@ -184,7 +183,6 @@ export function AccountsGrid({
                 {filteredAccounts.map(account => {
                   const badge = getAccountBadge(account.type, t);
                   const isAccountCopied = copiedId === account.accountNumber;
-                  const isIdCopied = copiedId === account.id;
 
                   return (
                     <tr
@@ -223,25 +221,16 @@ export function AccountsGrid({
                         {formatMoney(account.balance, account.currency)}
                       </td>
                       <td className="py-3.5 px-4 text-center">
-                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                          <span>{t.status.active}</span>
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-nyx-muted text-[11px]">
-                        <button
-                          type="button"
-                          onClick={() => copyToClipboard(account.id, account.id)}
-                          className="hover:text-white transition flex items-center gap-1 text-[11px]"
-                          title={`${t.accounts.copyLedgerId}: ${account.id}`}
-                        >
-                          <code>{account.id.slice(0, 8)}...</code>
-                          {isIdCopied ? (
-                            <CheckIcon size={12} className="text-emerald-400" />
-                          ) : (
-                            <CopyIcon size={12} />
-                          )}
-                        </button>
+                        {account.status === 'active' ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs text-emerald-400 font-mono">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                            <span>{t.status.active}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                            <span>{account.status}</span>
+                          </span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <button
@@ -266,94 +255,70 @@ export function AccountsGrid({
           {filteredAccounts.map(account => {
             const badge = getAccountBadge(account.type, t);
             const isAccountCopied = copiedId === account.accountNumber;
-            const isIdCopied = copiedId === account.id;
 
             return (
               <article
                 key={account.id}
                 data-testid="account-card"
-                className={`relative overflow-hidden rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] hover:border-nyx-highlight/40 hover:shadow-xl hover:shadow-black/30 transition-all duration-200 p-5 flex flex-col justify-between gap-4 group before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-gradient-to-r ${badge.borderAccent}`}
+                className={`relative overflow-hidden rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] hover:border-nyx-highlight/40 hover:shadow-xl hover:shadow-black/30 transition-all duration-200 p-5 flex flex-col justify-between gap-5 group before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-gradient-to-r ${badge.borderAccent}`}
               >
-                {/* Header: Type Chip & Active Status */}
+                {/* Header: Type Pill & Currency / Status */}
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-medium border tracking-wide ${badge.color}`}
+                    className={`inline-block px-2.5 py-0.5 rounded-md text-[11px] font-medium border tracking-wide ${badge.color}`}
                   >
                     {badge.label}
                   </span>
-                  <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-medium text-emerald-400">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>{t.status.active}</span>
+                  {account.status !== 'active' ? (
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-[11px] font-medium text-amber-300">
+                      {account.status}
+                    </span>
+                  ) : (
+                    <span className="text-xs font-mono font-medium text-nyx-muted/70">
+                      {account.currency}
+                    </span>
+                  )}
+                </div>
+
+                {/* Balance Display: Large, Clean, Confident */}
+                <div className="py-1">
+                  <div className="text-3xl sm:text-[32px] font-semibold text-white tracking-tight tabular-nums font-mono">
+                    {formatMoney(account.balance, account.currency)}
                   </div>
                 </div>
 
-                {/* Account Number with Copy Feedback */}
-                <div>
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-nyx-muted mb-1">
-                    {t.accounts.accountNumber}
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-base font-semibold text-white tracking-tight font-mono">
+                {/* Footer: Account Number with Copy & Quick Audit Action */}
+                <div className="pt-3 border-t border-white/[0.05] flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-mono text-nyx-muted tracking-wider">
                       {account.accountNumber}
                     </span>
                     <button
                       type="button"
                       onClick={() => copyToClipboard(account.accountNumber, account.accountNumber)}
-                      className="p-1 rounded-md hover:bg-white/[0.06] text-nyx-muted hover:text-white transition"
+                      className="p-1 rounded hover:bg-white/[0.06] text-nyx-muted hover:text-white transition"
                       title={t.accounts.copyAccountNumber}
                       aria-label={t.accounts.copyAccountNumber}
                     >
                       {isAccountCopied ? (
-                        <div className="flex items-center gap-1 text-[11px] text-emerald-400 font-mono">
-                          <CheckIcon size={13} />
+                        <span className="flex items-center gap-1 text-[11px] text-emerald-400 font-mono">
+                          <CheckIcon size={12} />
                           <span>{t.accounts.copied}</span>
-                        </div>
+                        </span>
                       ) : (
-                        <CopyIcon size={14} />
+                        <CopyIcon size={12} />
                       )}
                     </button>
                   </div>
-                </div>
 
-                {/* Balance Display */}
-                <div className="pt-1">
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-nyx-muted">
-                    {t.accounts.availableBalance}
-                  </div>
-                  <div className="text-2xl sm:text-[28px] font-semibold text-white tracking-tight tabular-nums font-mono mt-1">
-                    {formatMoney(account.balance, account.currency)}
-                  </div>
-                  <div className="text-[11px] text-nyx-muted mt-1 font-mono">
-                    {account.currency} • {t.accounts.instantSettlement}
-                  </div>
-                </div>
-
-                {/* Footer Actions: Audit Integrity & Ledger ID */}
-                <div className="pt-3 border-t border-white/[0.05] flex items-center justify-between gap-2 text-xs">
                   <button
                     type="button"
                     onClick={() => onReconcile(account.id)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#141528] hover:bg-[#1f2038] text-nyx-highlight hover:text-white border border-white/[0.06] hover:border-nyx-highlight/30 text-xs font-medium transition active:scale-95"
+                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-white/[0.06] text-nyx-muted hover:text-nyx-highlight text-xs font-medium transition"
+                    title={t.accounts.auditLedger}
                   >
                     <AuditIcon size={13} />
-                    <span>{t.accounts.auditLedger}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => copyToClipboard(account.id, account.id)}
-                    className="inline-flex items-center gap-1 text-[11px] font-mono text-nyx-muted hover:text-white transition group/btn"
-                    title={`${t.accounts.copyLedgerId}: ${account.id}`}
-                  >
-                    <code>ID: {account.id.slice(0, 8)}</code>
-                    {isIdCopied ? (
-                      <CheckIcon size={12} className="text-emerald-400" />
-                    ) : (
-                      <CopyIcon
-                        size={12}
-                        className="opacity-60 group-hover/btn:opacity-100 transition"
-                      />
-                    )}
+                    <span className="hidden sm:inline">{t.accounts.auditLedger}</span>
                   </button>
                 </div>
               </article>
