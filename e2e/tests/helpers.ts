@@ -6,8 +6,8 @@ export const DEMO_USER = {
 };
 
 export const ADMIN_USER = {
-  email: 'admin@nyx.local',
-  password: 'admin-password-123',
+  email: process.env.GABRIEL_EMAIL ?? 'gabriel@nyx.app',
+  password: process.env.GABRIEL_PASSWORD ?? 'Gabriel2026!#Nyx',
 };
 
 /**
@@ -40,10 +40,10 @@ export async function loginAs(page: Page, email: string, password: string): Prom
   await page.goto('/');
 
   // If already logged in, sign out first
-  const signOutBtn = page.getByRole('button', { name: /(?:Sign out|Sair)/i });
+  const signOutBtn = page.getByRole('button', { name: /(?:Sign out|Sair)/i }).first();
   if (await signOutBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
     await signOutBtn.click();
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('networkidle').catch(() => undefined);
   }
 
   // Ensure we are on login form
@@ -56,6 +56,9 @@ export async function loginAs(page: Page, email: string, password: string): Prom
 
   // Wait until authenticated: header or navigation visible
   await expect(
-    page.getByRole('button', { name: /(?:Sign out|Sair)/i }).or(page.locator('#onboarding-name')),
+    page
+      .getByRole('button', { name: /(?:Sign out|Sair)/i })
+      .first()
+      .or(page.locator('#onboarding-name')),
   ).toBeVisible({ timeout: 15000 });
 }
