@@ -132,7 +132,7 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
         {page && (
           <div className="flex items-baseline justify-between pt-1">
             <span className="text-xs text-nyx-muted">{t.statement.currentBalance}</span>
-            <span className="text-lg font-semibold font-mono tabular-nums text-nyx-text">
+            <span className="text-lg font-semibold font-sans tabular-nums text-nyx-text">
               {formatMoney(page.balance, page.currency)}
             </span>
           </div>
@@ -284,7 +284,7 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
                 <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-nyx-border/40">
                   <div className="text-left sm:text-right">
                     <div
-                      className={`text-sm font-semibold font-mono tabular-nums ${
+                      className={`text-sm font-semibold font-sans tabular-nums ${
                         isInflow ? 'text-emerald-400' : 'text-nyx-text'
                       }`}
                     >
@@ -366,7 +366,7 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
               <span className="text-[11px] text-nyx-muted uppercase font-mono tracking-wider">
                 {t.statement.amount}
               </span>
-              <div className="text-3xl font-bold text-nyx-text font-mono tabular-nums">
+              <div className="text-3xl font-bold text-nyx-text font-sans tabular-nums">
                 {selectedEntry.direction === 'credit' ? '+' : '-'}
                 {formatMoney(selectedEntry.amount, selectedEntry.currency)}
               </div>

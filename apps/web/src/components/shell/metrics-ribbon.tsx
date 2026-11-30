@@ -4,7 +4,8 @@ import React from 'react';
 import type { AccountResponse, TransferResponse } from '@nyx/contracts';
 import { ActivityIcon, LedgerIcon, ShieldCheckIcon, TransferIcon } from '../icons';
 import { useI18n } from '../../lib/i18n';
-import { formatTotalsByCurrency } from '../../lib/money';
+import { totalsByCurrency } from '../../lib/money';
+import { MoneyDisplay } from '../money-display';
 
 interface MetricsRibbonProps {
   accounts: AccountResponse[];
@@ -15,7 +16,8 @@ interface MetricsRibbonProps {
  * High-level figures shown above every desktop page with institutional polish.
  */
 export function MetricsRibbon({ accounts, transfers }: MetricsRibbonProps): React.JSX.Element {
-  const { t, formatMoney } = useI18n();
+  const { t } = useI18n();
+  const totals = totalsByCurrency(accounts);
 
   return (
     <section className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -26,8 +28,17 @@ export function MetricsRibbon({ accounts, transfers }: MetricsRibbonProps): Reac
             <ShieldCheckIcon size={14} />
           </div>
         </div>
-        <div className="text-xl sm:text-2xl font-semibold text-white tracking-tight tabular-nums font-mono">
-          {formatTotalsByCurrency(accounts, formatMoney)}
+        <div className="text-xl sm:text-2xl font-semibold text-white tracking-tight tabular-nums font-sans flex items-baseline flex-wrap gap-x-2 gap-y-1">
+          {totals.length > 0 ? (
+            totals.map(({ currency, total }, idx) => (
+              <React.Fragment key={currency}>
+                {idx > 0 && <span className="text-nyx-muted text-sm select-none">·</span>}
+                <MoneyDisplay value={total} currency={currency} />
+              </React.Fragment>
+            ))
+          ) : (
+            <MoneyDisplay value="0" currency="BRL" />
+          )}
         </div>
         <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-medium">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -42,7 +53,7 @@ export function MetricsRibbon({ accounts, transfers }: MetricsRibbonProps): Reac
             <LedgerIcon size={14} />
           </div>
         </div>
-        <div className="text-xl sm:text-2xl font-semibold text-white tracking-tight tabular-nums font-mono">
+        <div className="text-xl sm:text-2xl font-semibold text-white tracking-tight tabular-nums font-sans">
           {accounts.length}
         </div>
         <div className="flex items-center gap-1.5 text-[11px] text-nyx-muted">
@@ -58,7 +69,7 @@ export function MetricsRibbon({ accounts, transfers }: MetricsRibbonProps): Reac
             <TransferIcon size={14} />
           </div>
         </div>
-        <div className="text-xl sm:text-2xl font-semibold text-white tracking-tight tabular-nums font-mono">
+        <div className="text-xl sm:text-2xl font-semibold text-white tracking-tight tabular-nums font-sans">
           {transfers.length}
         </div>
         <div className="flex items-center gap-1.5 text-[11px] text-cyan-400 font-medium">
@@ -74,7 +85,7 @@ export function MetricsRibbon({ accounts, transfers }: MetricsRibbonProps): Reac
             <ActivityIcon size={14} />
           </div>
         </div>
-        <div className="text-lg sm:text-xl font-semibold text-[#e5e0f0] tracking-tight tabular-nums font-mono truncate">
+        <div className="text-base sm:text-lg font-semibold text-[#e5e0f0] tracking-tight font-sans truncate">
           {t.metrics.equilibriumValue}
         </div>
         <div className="flex items-center gap-1.5 text-[11px] text-purple-300/80">

@@ -37,10 +37,10 @@ export function MobileHero({
   return (
     <div className="md:hidden flex flex-col gap-4 p-5 rounded-2xl bg-gradient-to-b from-[#151527] to-[#100F1D] border border-nyx-border shadow-xl">
       <div>
-        <span className="text-[11px] text-nyx-muted uppercase tracking-wider font-mono">
+        <span className="text-[11px] text-nyx-muted uppercase tracking-wider font-medium">
           {t.metrics.totalLiquidity}
         </span>
-        <div className="text-3xl font-bold text-nyx-text tracking-tight tabular-nums mt-1 font-mono">
+        <div className="text-3xl font-bold text-nyx-text tracking-tight tabular-nums mt-1 font-sans">
           {totalBalanceLabel}
         </div>
         <div className="mt-2 text-[11px] text-nyx-muted">{t.metrics.auditedInCents}</div>

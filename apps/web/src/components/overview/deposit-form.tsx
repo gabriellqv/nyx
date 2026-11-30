@@ -125,7 +125,7 @@ export function DepositForm({ accounts, amountInputId }: DepositFormProps): Reac
             <span className="text-[11px] text-nyx-muted font-mono">{currency}</span>
           </div>
           <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-nyx-muted select-none">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-sans font-medium text-nyx-muted select-none">
               {currencySymbol}
             </span>
             <input
@@ -136,7 +136,7 @@ export function DepositForm({ accounts, amountInputId }: DepositFormProps): Reac
               placeholder="0,00"
               value={amount}
               onChange={event => setAmount(event.target.value)}
-              className="w-full h-10 pl-9 pr-3 rounded-xl bg-[#121324] border border-white/[0.08] text-xs text-white tabular-nums font-mono focus:outline-none focus:border-nyx-highlight transition"
+              className="w-full h-10 pl-9 pr-3 rounded-xl bg-[#121324] border border-white/[0.08] text-xs text-white tabular-nums font-sans focus:outline-none focus:border-nyx-highlight transition"
             />
           </div>
         </div>
@@ -168,7 +168,7 @@ export function DepositForm({ accounts, amountInputId }: DepositFormProps): Reac
               key={preset}
               type="button"
               onClick={() => setAmount(preset)}
-              className="px-2 py-0.5 rounded-md bg-[#121324] hover:bg-nyx-sidebar border border-white/[0.06] hover:border-nyx-highlight/30 text-[11px] font-mono text-nyx-muted hover:text-white transition active:scale-95"
+              className="px-2 py-0.5 rounded-md bg-[#121324] hover:bg-nyx-sidebar border border-white/[0.06] hover:border-nyx-highlight/30 text-[11px] font-sans font-medium text-nyx-muted hover:text-white transition active:scale-95"
             >
               +{currencySymbol} {Number(preset).toLocaleString('pt-BR')}
             </button>

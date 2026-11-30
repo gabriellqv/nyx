@@ -6,6 +6,7 @@ import type { AccountResponse, TransferResponse } from '@nyx/contracts';
 import { TransferIcon } from '../icons';
 import { useI18n, type TranslationDictionary } from '../../lib/i18n';
 import { routes } from '../shell/routes';
+import { MoneyDisplay } from '../money-display';
 
 interface RecentTransfersProps {
   transfers: TransferResponse[];
@@ -30,7 +31,7 @@ export function RecentTransfers({
   accounts,
   loading,
 }: RecentTransfersProps): React.JSX.Element {
-  const { t, formatMoney } = useI18n();
+  const { t } = useI18n();
   const visible = transfers.slice(0, VISIBLE_TRANSFERS);
 
   const getAccountLabel = (id: string): string => {
@@ -89,8 +90,8 @@ export function RecentTransfers({
               </div>
 
               <div className="text-right shrink-0">
-                <div className="text-xs font-semibold text-white font-mono tabular-nums">
-                  {formatMoney(transfer.amount, transfer.currency)}
+                <div className="text-xs font-semibold text-white tabular-nums">
+                  <MoneyDisplay value={transfer.amount} currency={transfer.currency} />
                 </div>
                 <div className="mt-0.5">
                   <span
@@ -169,8 +170,8 @@ export function RecentTransfers({
                   <td className="py-3 px-4 font-mono text-xs text-nyx-muted">
                     <span>{getAccountLabel(transfer.destinationAccountId)}</span>
                   </td>
-                  <td className="py-3 px-4 text-right font-semibold text-white tabular-nums font-mono">
-                    {formatMoney(transfer.amount, transfer.currency)}
+                  <td className="py-3 px-4 text-right font-semibold text-white tabular-nums text-xs">
+                    <MoneyDisplay value={transfer.amount} currency={transfer.currency} />
                   </td>
                   <td className="py-3 px-4 text-right">
                     <span

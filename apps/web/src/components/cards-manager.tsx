@@ -494,7 +494,7 @@ export function CardsManager({
                     <span className="text-[11px] text-nyx-muted block tracking-wide">
                       {t.cards.availableSpend}
                     </span>
-                    <span className="text-2xl sm:text-3xl font-semibold tracking-tight text-white font-mono mt-0.5 block tabular-nums">
+                    <span className="text-2xl sm:text-3xl font-semibold tracking-tight text-white font-sans mt-0.5 block tabular-nums">
                       {formatMoney(availableToday, currency)}
                     </span>
                   </div>
@@ -736,13 +736,13 @@ export function CardsManager({
               <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
                 <div className="p-3 rounded bg-nyx-sidebar border border-nyx-border">
                   <span className="text-nyx-muted text-[11px] block">{t.cards.spentToday}</span>
-                  <span className="text-sm font-semibold text-nyx-text font-mono mt-0.5 block">
+                  <span className="text-sm font-semibold text-nyx-text font-sans mt-0.5 block tabular-nums">
                     {formatMoney(spentToday, currency)}
                   </span>
                 </div>
                 <div className="p-3 rounded bg-nyx-sidebar border border-nyx-border">
                   <span className="text-nyx-muted text-[11px] block">{t.cards.dailyLimit}</span>
-                  <span className="text-sm font-semibold text-nyx-text font-mono mt-0.5 block">
+                  <span className="text-sm font-semibold text-nyx-text font-sans mt-0.5 block tabular-nums">
                     {formatMoney(activeCard.dailyLimit, currency)}
                   </span>
                 </div>

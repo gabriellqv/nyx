@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import type { AccountResponse } from '@nyx/contracts';
 import { AuditIcon, CheckIcon, CopyIcon, LedgerIcon, SearchIcon } from '../icons';
 import { useI18n, type TranslationDictionary } from '../../lib/i18n';
+import { MoneyDisplay } from '../money-display';
 
 interface AccountsGridProps {
   accounts: AccountResponse[];
@@ -43,7 +44,7 @@ export function AccountsGrid({
   loading,
   onReconcile,
 }: AccountsGridProps): React.JSX.Element {
-  const { t, formatMoney } = useI18n();
+  const { t } = useI18n();
   const [viewMode, setViewMode] = useState<ViewMode>('cards');
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -217,8 +218,8 @@ export function AccountsGrid({
                         </span>
                       </td>
                       <td className="py-3.5 px-4 font-mono text-nyx-muted">{account.currency}</td>
-                      <td className="py-3.5 px-4 text-right font-mono font-semibold text-white tabular-nums text-sm">
-                        {formatMoney(account.balance, account.currency)}
+                      <td className="py-3.5 px-4 text-right font-semibold text-white tabular-nums text-sm">
+                        <MoneyDisplay value={account.balance} currency={account.currency} />
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         {account.status === 'active' ? (
@@ -282,9 +283,12 @@ export function AccountsGrid({
 
                 {/* Balance Display: Large, Clean, Confident */}
                 <div className="py-1">
-                  <div className="text-3xl sm:text-[32px] font-semibold text-white tracking-tight tabular-nums font-mono">
-                    {formatMoney(account.balance, account.currency)}
-                  </div>
+                  <MoneyDisplay
+                    value={account.balance}
+                    currency={account.currency}
+                    className="text-3xl sm:text-[32px] font-semibold text-white"
+                    symbolClassName="text-xl sm:text-2xl text-nyx-muted/80"
+                  />
                 </div>
 
                 {/* Footer: Account Number with Copy & Quick Audit Action */}
