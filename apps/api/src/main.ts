@@ -10,7 +10,7 @@ import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 /**
  * Bootstrap function initializing the HTTP application server.
  */
-async function bootstrap(): Promise<void> {
+async function bootstrap(): Promise<unknown> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
   });
@@ -57,8 +57,25 @@ async function bootstrap(): Promise<void> {
     });
   }
 
+  if (process.env.VERCEL) {
+    await app.init();
+    return app.getHttpAdapter().getInstance();
+  }
+
   await app.listen(port);
   pinoLogger.log(`API service successfully listening on port ${port}`);
+  return app.getHttpAdapter().getInstance();
 }
 
-void bootstrap();
+let cachedHandler: ((req: unknown, res: unknown) => Promise<void>) | null = null;
+
+if (!process.env.VERCEL) {
+  void bootstrap();
+}
+
+export default async function handler(req: unknown, res: unknown): Promise<unknown> {
+  if (!cachedHandler) {
+    cachedHandler = (await bootstrap()) as (req: unknown, res: unknown) => Promise<void>;
+  }
+  return cachedHandler(req, res);
+}

@@ -2,6 +2,7 @@
   "name": "@nyx/api",
   "version": "0.1.0",
   "private": true,
+  "main": "dist/main.js",
   "scripts": {
     "prebuild": "pnpm --filter @nyx/contracts build",
     "build": "prisma generate && tsc -p tsconfig.build.json",
