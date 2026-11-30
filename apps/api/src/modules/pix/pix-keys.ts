@@ -1,32 +1,9 @@
-import type { PixKeyType } from '@nyx/contracts';
+import { isValidCpf, onlyDigits, type PixKeyType } from '@nyx/contracts';
+
+export { isValidCpf, onlyDigits };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-export function onlyDigits(value: string): string {
-  return value.replace(/\D/g, '');
-}
-
-/**
- * Validates a CPF using its two check digits.
- */
-export function isValidCpf(value: string): boolean {
-  const cpf = onlyDigits(value);
-  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) {
-    return false;
-  }
-
-  const checkDigit = (length: number): number => {
-    let sum = 0;
-    for (let index = 0; index < length; index += 1) {
-      sum += Number(cpf[index]) * (length + 1 - index);
-    }
-    const remainder = (sum * 10) % 11;
-    return remainder === 10 ? 0 : remainder;
-  };
-
-  return checkDigit(9) === Number(cpf[9]) && checkDigit(10) === Number(cpf[10]);
-}
 
 export function normalizeEmail(value: string): string {
   return value.trim().toLowerCase();

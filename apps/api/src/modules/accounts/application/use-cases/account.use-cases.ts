@@ -5,7 +5,7 @@ import {
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type {
   CreateAccountRequest,
   AccountResponse,
@@ -16,6 +16,7 @@ import type {
 } from '@nyx/contracts';
 import { Money } from '../../../common/domain/value-objects/money.vo';
 import { Account } from '../../domain/entities/account.entity';
+import { withUniqueAccountNumber } from '../../domain/account-number';
 import { ACCOUNT_REPOSITORY, IAccountRepository } from '../ports/account.repository';
 import {
   CUSTOMER_REPOSITORY,
@@ -53,14 +54,24 @@ export class CreateAccountUseCase {
       throw new NotFoundException(`Customer with id "${dto.customerId}" does not exist`);
     }
 
-    const accountId = randomUUID();
-    const accountNumber = `ACC-${randomInt(10_000_000, 100_000_000)}`;
-
     const initialAmount = Money.fromMinorUnits(dto.initialDeposit, dto.currency);
     const openingFundsId = initialAmount.isPositive()
       ? await this.ledgerPosting.internalAccountId('openingFunds', initialAmount.currency)
       : null;
 
+    return withUniqueAccountNumber(accountNumber =>
+      this.openAccount(dto, accountNumber, initialAmount, openingFundsId, auditContext),
+    );
+  }
+
+  private async openAccount(
+    dto: CreateAccountRequest,
+    accountNumber: string,
+    initialAmount: Money,
+    openingFundsId: string | null,
+    auditContext: AuditRequestContext,
+  ): Promise<AccountResponse> {
+    const accountId = randomUUID();
     const account = new Account({
       id: accountId,
       customerId: dto.customerId,

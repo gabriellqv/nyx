@@ -11,3 +11,4 @@ export * from './money.contract.js';
 export * from './pagination.contract.js';
 export * from './cards.contract.js';
 export * from './pix.contract.js';
+export * from './onboarding.contract.js';
