@@ -65,17 +65,6 @@ export function Footer({ className = '', compact = false }: FooterProps): React.
                 {t.footer.doubleEntryInvariants}
               </span>
             </li>
-            <li>
-              <span className="text-nyx-muted/80 flex items-center gap-1.5">
-                {t.footer.realTimeOutbox}
-              </span>
-            </li>
-            <li>
-              <span className="text-nyx-muted/70 cursor-default">
-                {t.footer.apiDocs}{' '}
-                <span className="text-[10px] text-nyx-highlight">(OpenAPI 3.1)</span>
-              </span>
-            </li>
           </ul>
         </div>
 

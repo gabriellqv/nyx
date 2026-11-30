@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import type { AccountResponse, StatementEntry, StatementPage } from '@nyx/contracts';
+import React, { useMemo, useState } from 'react';
+import type { AccountResponse, StatementEntry } from '@nyx/contracts';
 import {
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
@@ -13,17 +13,15 @@ import {
   ShieldCheckIcon,
 } from './icons';
 import { useI18n } from '../lib/i18n';
-import { API_URL, readApiError, type ApiFetch } from '../lib/api';
+import { describeError } from '../lib/api';
+import { useStatement } from '../lib/queries';
 
 interface StatementManagerProps {
   accounts: AccountResponse[];
-  apiFetch: ApiFetch;
 }
 
 type PeriodFilter = 'all' | '7d' | '30d' | 'month';
 type FlowFilter = 'all' | 'inflow' | 'outflow';
-
-const PAGE_SIZE = 25;
 
 function isoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -42,61 +40,29 @@ function periodStart(period: PeriodFilter): string | null {
 /**
  * Account statement read from the ledger, newest first, with the balance after each entry.
  */
-export function StatementManager({ accounts, apiFetch }: StatementManagerProps): React.JSX.Element {
+export function StatementManager({ accounts }: StatementManagerProps): React.JSX.Element {
   const { t, formatMoney } = useI18n();
 
-  const [selectedAccountId, setSelectedAccountId] = useState<string>(accounts[0]?.id ?? '');
+  const [chosenAccountId, setChosenAccountId] = useState('');
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('all');
   const [flowFilter, setFlowFilter] = useState<FlowFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [page, setPage] = useState<StatementPage | null>(null);
-  const [items, setItems] = useState<StatementEntry[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [selectedEntry, setSelectedEntry] = useState<StatementEntry | null>(null);
 
-  useEffect(() => {
-    const first = accounts[0];
-    if (first && !accounts.some(account => account.id === selectedAccountId)) {
-      setSelectedAccountId(first.id);
-    }
-  }, [accounts, selectedAccountId]);
+  // Falls back to the first account until one is chosen, or when the chosen one disappears.
+  const selectedAccountId = accounts.some(account => account.id === chosenAccountId)
+    ? chosenAccountId
+    : (accounts[0]?.id ?? '');
 
-  const loadPage = useCallback(
-    async (cursor?: string): Promise<void> => {
-      if (!selectedAccountId) return;
-      setLoading(true);
-      setError(null);
-      try {
-        const params = new URLSearchParams({ limit: String(PAGE_SIZE) });
-        const from = periodStart(periodFilter);
-        if (from) params.set('from', from);
-        if (flowFilter !== 'all')
-          params.set('direction', flowFilter === 'inflow' ? 'credit' : 'debit');
-        if (cursor) params.set('cursor', cursor);
-
-        const response = await apiFetch(
-          `${API_URL}/accounts/${selectedAccountId}/statement?${params}`,
-        );
-        if (!response.ok) {
-          throw new Error(await readApiError(response, t.statement.loadFailed));
-        }
-        const nextPage = (await response.json()) as StatementPage;
-        setPage(nextPage);
-        setItems(previous => (cursor ? [...previous, ...nextPage.items] : nextPage.items));
-      } catch (caught) {
-        setError(caught instanceof Error ? caught.message : t.statement.loadFailed);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [apiFetch, flowFilter, periodFilter, selectedAccountId, t.statement.loadFailed],
-  );
-
-  useEffect(() => {
-    setItems([]);
-    void loadPage();
-  }, [loadPage]);
+  const statement = useStatement(selectedAccountId, {
+    from: periodStart(periodFilter),
+    direction: flowFilter === 'all' ? null : flowFilter === 'inflow' ? 'credit' : 'debit',
+  });
+  const pages = statement.data?.pages;
+  const page = pages?.[pages.length - 1] ?? null;
+  const items = useMemo(() => pages?.flatMap(item => item.items) ?? [], [pages]);
+  const loading = statement.isFetching;
+  const error = statement.isError ? describeError(statement.error, t.statement.loadFailed) : null;
 
   const visibleItems = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -151,7 +117,7 @@ export function StatementManager({ accounts, apiFetch }: StatementManagerProps):
             <select
               id="statement-account"
               value={selectedAccountId}
-              onChange={event => setSelectedAccountId(event.target.value)}
+              onChange={event => setChosenAccountId(event.target.value)}
               className="h-8 px-2.5 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text font-mono focus:border-nyx-highlight focus:outline-none"
             >
               {accounts.map(account => (
@@ -345,14 +311,14 @@ export function StatementManager({ accounts, apiFetch }: StatementManagerProps):
         </ul>
       )}
 
-      {page?.hasMore && (
+      {statement.hasNextPage && (
         <button
           type="button"
           disabled={loading}
-          onClick={() => void loadPage(page.nextCursor ?? undefined)}
+          onClick={() => void statement.fetchNextPage()}
           className="self-center px-4 py-2 rounded-lg bg-nyx-sidebar hover:bg-nyx-border border border-nyx-border text-xs font-medium text-nyx-text transition disabled:opacity-50"
         >
-          {loading ? t.statement.loading : t.statement.loadMore}
+          {statement.isFetchingNextPage ? t.statement.loading : t.statement.loadMore}
         </button>
       )}
 

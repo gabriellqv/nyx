@@ -2,11 +2,6 @@ export type Locale = 'en' | 'pt-BR';
 
 export interface TranslationDictionary {
   locale: Locale;
-  brand: {
-    name: string;
-    tagline: string;
-    coreBanking: string;
-  };
   auth: {
     title: string;
     subtitle: string;
@@ -50,8 +45,13 @@ export interface TranslationDictionary {
     cards: string;
     statement: string;
     transfers: string;
-    reconciliation: string;
-    outbox: string;
+    mainLabel: string;
+    mobileLabel: string;
+  };
+  admin: {
+    notAuthorizedTitle: string;
+    notAuthorizedText: string;
+    backToOverview: string;
   };
   header: {
     overviewTitle: string;
@@ -62,10 +62,7 @@ export interface TranslationDictionary {
     reconciliationTitle: string;
     outboxTitle: string;
     subtitle: string;
-    coreOperational: string;
     refreshTitle: string;
-    seedDemo: string;
-    seeding: string;
   };
   metrics: {
     totalLiquidity: string;
@@ -83,7 +80,6 @@ export interface TranslationDictionary {
     registryCount: (count: number) => string;
     emptyTitle: string;
     emptyText: string;
-    seedButton: string;
     accountNumber: string;
     availableBalance: string;
     currencyType: (currency: string, type: string) => string;
@@ -181,9 +177,7 @@ export interface TranslationDictionary {
     thDebit: string;
     thCredit: string;
     thAmount: string;
-    thDescription: string;
     thFee: string;
-    thTime: string;
     thStatus: string;
     terminalTitle: string;
     terminalSubtitle: string;
@@ -202,7 +196,6 @@ export interface TranslationDictionary {
     feeLabel: string;
     feeFree: string;
     atomicInvariantNotice: string;
-    insufficientFunds: string;
     sameAccountError: string;
   };
   reconciliation: {
@@ -225,13 +218,34 @@ export interface TranslationDictionary {
   outbox: {
     title: string;
     subtitle: string;
-    thTopic: string;
-    thPayload: string;
-    thSignature: string;
-    thTimestamp: string;
+    dispatchButton: string;
+    dispatching: string;
+    dispatchResult: (events: number, succeeded: number, failed: number) => string;
+    dispatchFailed: (err: string) => string;
+    endpointsTitle: string;
+    endpointsEmpty: string;
+    endpointsLoadFailed: string;
+    deliveriesTitle: string;
+    deliveriesSubtitle: string;
+    deliveriesEmpty: string;
+    deliveriesLoadFailed: string;
+    endpointFilterLabel: string;
+    allEndpoints: string;
+    thUrl: string;
+    thEvents: string;
+    thDescription: string;
     thStatus: string;
-    statusDispatched: string;
-    statusPending: string;
+    thCreatedAt: string;
+    thDelivery: string;
+    thEndpoint: string;
+    thOutboxEvent: string;
+    thHttpStatus: string;
+    thAttempts: string;
+    thDuration: string;
+    durationMs: (ms: number) => string;
+    unknownEndpoint: string;
+    endpointStatus: Record<'active' | 'disabled', string>;
+    deliveryStatus: Record<'pending' | 'processing' | 'success' | 'failed', string>;
   };
   notices: {
     depositSuccess: (acc: string, amt: string) => string;
@@ -241,8 +255,6 @@ export interface TranslationDictionary {
     reconciliationSuccess: (acc: string) => string;
     reconciliationDiscrepancy: (acc: string) => string;
     reconciliationError: (err: string) => string;
-    seedSuccess: string;
-    seedFailed: (err: string) => string;
     invalidAmount: string;
     genericFailure: string;
   };
@@ -254,25 +266,18 @@ export interface TranslationDictionary {
   };
   status: {
     active: string;
-    inactive: string;
     settled: string;
     pending: string;
-    processing: string;
     failed: string;
     reversed: string;
-    balanced: string;
-    discrepant: string;
   };
   footer: {
     tagline: string;
-    version: string;
     statusOperational: string;
     balancedInvariance: string;
     protocolCol: string;
     ledgerArchitecture: string;
     doubleEntryInvariants: string;
-    realTimeOutbox: string;
-    apiDocs: string;
     complianceCol: string;
     securityPolicy: string;
     termsOfCustody: string;
@@ -295,11 +300,8 @@ export interface TranslationDictionary {
     close: string;
     operatorEmailLabel: string;
     operatorRoleLabel: string;
-    engineLabel: string;
-    standardLabel: string;
     defaultOperator: string;
     adminSectionTitle: string;
-    adminSeedButton: string;
     adminReconciliationButton: string;
     adminOutboxButton: string;
   };
@@ -309,7 +311,6 @@ export interface TranslationDictionary {
       transfer: string;
       deposit: string;
       cards: string;
-      audit: string;
       pix: string;
       statement: string;
     };
@@ -320,7 +321,6 @@ export interface TranslationDictionary {
       cards: string;
       statement: string;
     };
-    latestTransactions: string;
     viewAll: string;
   };
   pix: {
@@ -333,7 +333,6 @@ export interface TranslationDictionary {
     registerKey: string;
     keyTypeLabel: string;
     keyValueLabel: string;
-    keyPlaceholder: string;
     registerButton: string;
     registering: string;
     noKeys: string;
@@ -426,12 +425,10 @@ export interface TranslationDictionary {
     fromPrefix: string;
     toPrefix: string;
     accountPrefix: string;
-    transactionId: string;
     balanceAfter: string;
     currentBalance: string;
     counterparty: string;
     description: string;
-    entryType: string;
     loadMore: string;
     loading: string;
     loadFailed: string;
