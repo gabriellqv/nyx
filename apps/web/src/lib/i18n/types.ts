@@ -18,6 +18,31 @@ export interface TranslationDictionary {
     tooManyAttempts: string;
     signOut: string;
     apiOfflineWarning: string;
+    name: string;
+    registerTitle: string;
+    registerSubtitle: string;
+    passwordHint: string;
+    createAccount: string;
+    registering: string;
+    registerFailed: string;
+    haveAccount: string;
+    noAccount: string;
+  };
+  onboarding: {
+    title: string;
+    subtitle: string;
+    fullName: string;
+    cpf: string;
+    birthDate: string;
+    privacyNote: string;
+    submit: string;
+    submitting: string;
+    failed: string;
+    invalidCpf: string;
+    invalidBirthDate: string;
+    invalidName: string;
+    underage: (minimumAge: number) => string;
+    completed: (accountNumber: string) => string;
   };
   nav: {
     overview: string;

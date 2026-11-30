@@ -7,6 +7,7 @@ import type {
   TransferResponse,
   LedgerReconciliationResponse,
   AuthResponse,
+  OnboardingResponse,
   UserProfile,
 } from '@nyx/contracts';
 import {
@@ -32,6 +33,8 @@ import { Footer } from './footer';
 import { CardsManager } from './cards-manager';
 import { PixManager } from './pix-manager';
 import { StatementManager } from './statement-manager';
+import { AuthScreen } from './auth-screen';
+import { OnboardingScreen } from './onboarding-screen';
 import { useI18n } from '../lib/i18n';
 import { API_URL, newIdempotencyKey, readApiError } from '../lib/api';
 import { parseMajorAmountToMinorUnits, totalsByCurrency } from '../lib/money';
@@ -55,10 +58,6 @@ export function FinancialDashboard(): React.JSX.Element {
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
-  const [loginEmail, setLoginEmail] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [loginError, setLoginError] = useState<string | null>(null);
-  const [authenticating, setAuthenticating] = useState(false);
 
   const [_customers, setCustomers] = useState<CustomerResponse[]>([]);
   const [accounts, setAccounts] = useState<AccountResponse[]>([]);
@@ -253,46 +252,21 @@ export function FinancialDashboard(): React.JSX.Element {
     }
   };
 
-  // Load data when a user signs in, not on every access token renewal.
+  // Load data when a user signs in or becomes a customer, not on every access token renewal.
   const currentUserId = currentUser?.id;
+  const currentCustomerId = currentUser?.customerId;
   useEffect(() => {
     if (currentUserId) {
       void fetchData();
     }
-  }, [currentUserId]);
+  }, [currentUserId, currentCustomerId]);
 
-  const handleLogin = async (event: React.FormEvent): Promise<void> => {
-    event.preventDefault();
-    setAuthenticating(true);
-    setLoginError(null);
-
-    try {
-      const response = await fetch(`${API_URL}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
-      });
-      if (response.ok) {
-        applySession((await response.json()) as AuthResponse);
-        setLoginPassword('');
-        return;
-      }
-      throw new Error(response.status === 429 ? t.auth.tooManyAttempts : t.auth.invalidCredentials);
-    } catch (error) {
-      const isConnectionError =
-        error instanceof TypeError ||
-        (error instanceof Error && error.message.toLowerCase().includes('fetch'));
-      setLoginError(
-        isConnectionError
-          ? t.auth.apiOfflineWarning
-          : error instanceof Error
-            ? error.message
-            : t.auth.invalidCredentials,
-      );
-    } finally {
-      setAuthenticating(false);
-    }
+  const handleOnboarded = (result: OnboardingResponse): void => {
+    setCurrentUser(user => (user ? { ...user, customerId: result.customer.id } : user));
+    setActionNotice({
+      type: 'ok',
+      message: t.onboarding.completed(result.account.accountNumber),
+    });
   };
 
   if (!accessToken && restoringSession) {
@@ -307,69 +281,17 @@ export function FinancialDashboard(): React.JSX.Element {
   }
 
   if (!accessToken) {
+    return <AuthScreen onAuthenticated={applySession} />;
+  }
+
+  if (currentUser?.role === 'user' && !currentUser.customerId) {
     return (
-      <main className="min-h-dvh bg-nyx-background text-nyx-text flex flex-col justify-between p-4 sm:p-8">
-        <div className="flex-1 flex items-center justify-center py-8">
-          <section className="w-full max-w-sm rounded bg-nyx-card border border-nyx-border p-6 shadow-xl shadow-black/20">
-            <div className="flex items-start justify-between gap-4 mb-6">
-              <div>
-                <NyxLogo height={24} />
-                <h1 className="text-lg font-semibold mt-5">{t.auth.title}</h1>
-                <p className="text-xs text-nyx-muted mt-1">{t.auth.subtitle}</p>
-              </div>
-              <LanguageSwitch />
-            </div>
-
-            <form onSubmit={handleLogin} className="flex flex-col gap-4">
-              <div>
-                <label htmlFor="login-email" className="block text-xs text-nyx-muted mb-1">
-                  {t.auth.email}
-                </label>
-                <input
-                  id="login-email"
-                  type="email"
-                  required
-                  autoComplete="username"
-                  value={loginEmail}
-                  onChange={event => setLoginEmail(event.target.value)}
-                  className="w-full h-10 px-3 rounded bg-nyx-sidebar border border-nyx-border text-sm focus:outline-none focus:border-nyx-highlight"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="login-password" className="block text-xs text-nyx-muted mb-1">
-                  {t.auth.password}
-                </label>
-                <input
-                  id="login-password"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={loginPassword}
-                  onChange={event => setLoginPassword(event.target.value)}
-                  className="w-full h-10 px-3 rounded bg-nyx-sidebar border border-nyx-border text-sm focus:outline-none focus:border-nyx-highlight"
-                />
-              </div>
-
-              {loginError && (
-                <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 leading-relaxed">
-                  {loginError}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={authenticating}
-                className="h-10 rounded bg-nyx-primary hover:bg-nyx-primary-hover text-white text-sm font-medium disabled:opacity-50 transition"
-              >
-                {authenticating ? t.auth.signingIn : t.auth.signIn}
-              </button>
-            </form>
-          </section>
-        </div>
-
-        <Footer compact className="w-full max-w-5xl mx-auto" />
-      </main>
+      <OnboardingScreen
+        user={currentUser}
+        apiFetch={apiFetch}
+        onCompleted={handleOnboarded}
+        onSignOut={resetSession}
+      />
     );
   }
 

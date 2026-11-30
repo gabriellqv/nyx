@@ -8,6 +8,7 @@ This is a personal project, not a product in production. It runs end to end loca
 
 ## What it does
 
+- Anyone can register, then open a BRL checking account by providing a valid CPF and a birth date that shows they are an adult.
 - Customers hold accounts with balances derived from ledger entries, never edited directly.
 - Transfers move money between accounts atomically, with row-level locking and idempotency keys.
 - Incoming payments are recorded and later reconciled against the ledger.
@@ -38,6 +39,14 @@ Keys are scoped to the account the operation acts on: the source account for tra
 ### Database constraints
 
 Beyond foreign keys and the ledger triggers, `CHECK` constraints mirror the API contracts: positive amounts, distinct transfer accounts, non-negative balances, three-letter uppercase currency codes, and the allowed values of every status, role, type, and payment method. A bug that writes an unknown value fails at commit instead of producing data the API cannot read.
+
+### Onboarding
+
+`POST /onboarding` turns a registered user into a customer: it validates the CPF check digits and requires the applicant to be at least 18, then creates the customer, links it to the user, and opens a BRL checking account with a zero balance, all in one transaction with an audit record and a `customer.onboarded` event. The user row is locked, so concurrent attempts produce exactly one customer. An existing customer record is never attached to the user, even when the email matches, because the email alone does not prove ownership of it. Because the API loads the user on every request, the same access token can use the new account immediately.
+
+Account numbers have the format `0001-123456-7`: the branch, six digits from a CSPRNG, and a mod-11 check digit. A collision with an existing number is retried with a new one.
+
+There is no document or identity verification; the CPF is only checked for validity and uniqueness.
 
 ### Card purchases
 
@@ -133,7 +142,7 @@ nyx/
 - Five wrong passwords lock the account for 15 minutes. A locked account gets the same response as wrong credentials, unknown emails take as long to reject as known ones, and the login and registration routes have their own rate limits. Passwords are hashed with bcrypt at cost 12, and older hashes are upgraded on the next successful login.
 - `JWT_SECRET` is required in every environment except tests, which generate a random secret per process. There is no built-in fallback key.
 - Authentication is required by default. Health checks, metrics, login, refresh, logout, and public registration are the explicit public routes.
-- Public registration always creates an unprivileged user without customer ownership. The initial administrator is provisioned through the local administration command.
+- Public registration always creates an unprivileged user without customer ownership; that user can become a customer only through onboarding. The initial administrator is provisioned through the local administration command.
 - Webhook secrets are encrypted at rest with AES-256-GCM. Production requires a separately managed `WEBHOOK_SECRET_ENCRYPTION_KEY`.
 - Card security codes are derived from `CARD_VERIFICATION_KEY`, which production requires. Full card numbers and security codes are never stored.
 - Users that are not linked to a customer see no customer data; card, Pix, and account operations check ownership of the account involved.
