@@ -46,3 +46,18 @@ export function totalsByCurrency(
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([currency, total]) => ({ currency, total: total.toString() }));
 }
+
+/**
+ * Formats the per-currency totals side by side ("R$ 10,00 · US$ 5.00"), never summed together.
+ * Falls back to a zero BRL amount when there are no balances.
+ */
+export function formatTotalsByCurrency(
+  items: ReadonlyArray<{ balance: string; currency: string }>,
+  formatMoney: (minorUnits: string, currency: string) => string,
+): string {
+  return (
+    totalsByCurrency(items)
+      .map(({ total, currency }) => formatMoney(total, currency))
+      .join(' · ') || formatMoney('0', 'BRL')
+  );
+}

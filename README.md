@@ -17,7 +17,7 @@ This is a personal project, not a product in production. It runs end to end loca
 - Debit cards authorize simulated purchases against the account balance and a daily limit, and post every approval to the ledger.
 - Pix keys route BRL transfers to the account that owns the key.
 - Each account has a statement read straight from the ledger, with the balance after every entry.
-- A Next.js console lets you create accounts, move money, manage cards and Pix keys, and check an account against the ledger.
+- A Next.js console lets you open an account, move money, manage cards and Pix keys, read statements, check an account against the ledger, and inspect webhook deliveries.
 
 ---
 
@@ -86,7 +86,7 @@ An integration test runs a concurrent mixed workload of transfers, deposits, pay
 - **Monorepo:** pnpm workspaces
 - **API:** NestJS 11, TypeScript, Node.js 22
 - **Data:** PostgreSQL 16, Prisma 6
-- **Web console:** Next.js 15 (App Router), React 19, Tailwind CSS
+- **Web console:** Next.js 15 (App Router), React 19, TanStack Query, Tailwind CSS
 - **Shared contracts:** Zod schemas used by both API and web
 - **Auth and hardening:** bcrypt, JWT, RBAC, Helmet, CORS, rate limiting
 - **Observability:** Prometheus metrics, liveness and readiness probes, correlation IDs
@@ -124,8 +124,8 @@ nyx/
 │   └── web/                   # Next.js console
 │       └── src/
 │           ├── app/           # routes
-│           ├── components/    # dashboard, tables, status badges
-│           └── lib/           # formatting and helpers
+│           ├── components/    # app shell and feature screens
+│           └── lib/           # session, queries, i18n, formatting
 ├── packages/
 │   └── contracts/             # shared Zod schemas and types
 ├── infrastructure/
@@ -174,6 +174,14 @@ This is application-level security. It is not a compliance implementation, and t
 ---
 
 ## Web console
+
+Each screen has its own URL: `/` (accounts and recent transfers), `/pix`, `/cards`, `/statement`, and `/transfers`, plus `/admin/reconciliation` and `/admin/outbox` for administrators. Other users who open an admin URL get a not-authorized message, and the API rejects their requests anyway.
+
+The access token is kept only in memory. On load, the console exchanges the `httpOnly` refresh cookie for a new access token; a request that gets a 401 refreshes once and retries, and concurrent refreshes share one request because the API treats a reused refresh token as theft. A registered user who is not a customer yet sees the onboarding form before anything else.
+
+Server data goes through TanStack Query. A transfer, deposit, or Pix payment refetches balances, transfers, and statements, and signing out clears the cache. Transfer and deposit forms keep the same idempotency key while you retry an unchanged submission and generate a new one after it succeeds.
+
+The outbox page lists the registered webhook endpoints and their latest 50 delivery attempts from `GET /webhooks/endpoints` and `GET /webhooks/deliveries`, and has a button that calls `POST /webhooks/dispatch` and shows what was delivered.
 
 The console uses a dark palette built around `#100F1D` and `#191B35`, with `#7963B5` as the interactive color and `#E5E0F0` for text. The idea was a monitoring screen you can stare at for a while, not a marketing page.
 
