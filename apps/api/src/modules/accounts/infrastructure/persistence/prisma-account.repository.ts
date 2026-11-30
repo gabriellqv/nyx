@@ -45,49 +45,6 @@ export class PrismaAccountRepository implements IAccountRepository {
     );
   }
 
-  async save(account: Account): Promise<Account> {
-    const record = await this.prisma.account.upsert({
-      where: { id: account.id },
-      create: {
-        id: account.id,
-        customerId: account.customerId,
-        accountNumber: account.accountNumber,
-        currency: account.currency,
-        type: account.type,
-        status: account.status,
-        balance: account.balance.amount,
-        version: account.version,
-        createdAt: account.createdAt,
-        updatedAt: account.updatedAt,
-      },
-      update: {
-        status: account.status,
-        balance: account.balance.amount,
-        version: account.version,
-        updatedAt: account.updatedAt,
-      },
-    });
-
-    return this.toDomain(record);
-  }
-
-  async updateBalance(id: string, balance: Money, version: number): Promise<boolean> {
-    // Optimistic concurrency control: updates only if version matches previous version
-    const result = await this.prisma.account.updateMany({
-      where: {
-        id,
-        version: version - 1,
-      },
-      data: {
-        balance: balance.amount,
-        version,
-        updatedAt: new Date(),
-      },
-    });
-
-    return result.count > 0;
-  }
-
   private toDomain(record: {
     id: string;
     customerId: string;

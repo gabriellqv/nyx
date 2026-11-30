@@ -18,6 +18,7 @@ import { Money } from '../../../common/domain/value-objects/money.vo';
 import { Transfer, TransferStatus } from '../../domain/entities/transfer.entity';
 import { TRANSFER_REPOSITORY, ITransferRepository } from '../ports/transfer.repository';
 import { DoubleEntryLedgerService } from '../../../ledger/domain/services/double-entry.service';
+import { LedgerPostingService } from '../../../ledger/application/ledger-posting.service';
 import { PrismaService } from '../../../../infrastructure/database/prisma.service';
 import { AuditRequestContext, AuditService } from '../../../audit/audit.service';
 import { OutboxService } from '../../../outbox/outbox.service';
@@ -40,6 +41,7 @@ export class ExecuteTransferUseCase {
     @Inject(TRANSFER_REPOSITORY)
     private readonly transferRepository: ITransferRepository,
     private readonly doubleEntryService: DoubleEntryLedgerService,
+    private readonly ledgerPosting: LedgerPostingService,
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly outboxService: OutboxService,
@@ -212,60 +214,19 @@ export class ExecuteTransferUseCase {
           );
         }
 
-        // Update balances
-        const newSourceBalance = sourceRow.balance - transferAmount.amount;
-        const newDestBalance = Money.fromMinorUnits(destRow.balance, destRow.currency).add(
-          transferAmount,
-        ).amount;
-
-        await tx.account.update({
-          where: { id: sourceRow.id },
-          data: {
-            balance: newSourceBalance,
-            version: sourceRow.version + 1,
-            updatedAt: new Date(),
-          },
-        });
-
-        await tx.account.update({
-          where: { id: destRow.id },
-          data: {
-            balance: newDestBalance,
-            version: destRow.version + 1,
-            updatedAt: new Date(),
-          },
-        });
-
-        // Generate and post double-entry ledger transaction
-        const ledgerTx = this.doubleEntryService.createTransferTransaction({
-          transferId,
-          sourceAccountId: sourceRow.id,
-          destinationAccountId: destRow.id,
-          amount: transferAmount,
-          description:
-            dto.description ??
-            `Transfer from ${sourceRow.account_number} to ${destRow.account_number}`,
-        });
-
-        await tx.ledgerTransaction.create({
-          data: {
-            id: ledgerTx.id,
-            description: ledgerTx.description,
-            referenceType: ledgerTx.referenceType,
-            referenceId: ledgerTx.referenceId,
-            entries: {
-              create: ledgerTx.entries.map(e => ({
-                id: e.id,
-                accountId: e.accountId,
-                ledgerAccountId: e.ledgerAccountId,
-                entryType: e.entryType,
-                amount: e.amount.amount,
-                currency: e.amount.currency,
-                sequenceNumber: e.sequenceNumber,
-              })),
-            },
-          },
-        });
+        // The ledger posting moves the money: the database applies each entry to its account.
+        await this.ledgerPosting.post(
+          tx,
+          this.doubleEntryService.createTransferTransaction({
+            transferId,
+            sourceAccountId: sourceRow.id,
+            destinationAccountId: destRow.id,
+            amount: transferAmount,
+            description:
+              dto.description ??
+              `Transfer from ${sourceRow.account_number} to ${destRow.account_number}`,
+          }),
+        );
 
         // Persist transfer record
         const record = await tx.transfer.create({
@@ -465,6 +426,7 @@ export class ReverseTransferUseCase {
     @Inject(TRANSFER_REPOSITORY)
     private readonly transferRepository: ITransferRepository,
     private readonly doubleEntryService: DoubleEntryLedgerService,
+    private readonly ledgerPosting: LedgerPostingService,
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly outboxService: OutboxService,
@@ -593,55 +555,17 @@ export class ReverseTransferUseCase {
           );
         }
 
-        // Update balances in reverse
-        await tx.account.update({
-          where: { id: destAccount.id },
-          data: {
-            balance: destAccount.balance - transferAmount.amount,
-            version: destAccount.version + 1,
-            updatedAt: new Date(),
-          },
-        });
-
-        await tx.account.update({
-          where: { id: sourceAccount.id },
-          data: {
-            balance: Money.fromMinorUnits(sourceAccount.balance, sourceAccount.currency).add(
-              transferAmount,
-            ).amount,
-            version: sourceAccount.version + 1,
-            updatedAt: new Date(),
-          },
-        });
-
-        // Post balanced reversal in ledger
-        const reversalLedgerTx = this.doubleEntryService.createReversalTransaction({
-          originalTransferId: transfer.id,
-          sourceAccountId: sourceAccount.id,
-          destinationAccountId: destAccount.id,
-          amount: transferAmount,
-          reason: dto.reason,
-        });
-
-        await tx.ledgerTransaction.create({
-          data: {
-            id: reversalLedgerTx.id,
-            description: reversalLedgerTx.description,
-            referenceType: reversalLedgerTx.referenceType,
-            referenceId: reversalLedgerTx.referenceId,
-            entries: {
-              create: reversalLedgerTx.entries.map(e => ({
-                id: e.id,
-                accountId: e.accountId,
-                ledgerAccountId: e.ledgerAccountId,
-                entryType: e.entryType,
-                amount: e.amount.amount,
-                currency: e.amount.currency,
-                sequenceNumber: e.sequenceNumber,
-              })),
-            },
-          },
-        });
+        // Post the compensating entries; the database moves the balances back.
+        await this.ledgerPosting.post(
+          tx,
+          this.doubleEntryService.createReversalTransaction({
+            originalTransferId: transfer.id,
+            sourceAccountId: sourceAccount.id,
+            destinationAccountId: destAccount.id,
+            amount: transferAmount,
+            reason: dto.reason,
+          }),
+        );
 
         // Mark original transfer as reversed
         await tx.transfer.update({

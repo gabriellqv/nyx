@@ -26,7 +26,7 @@ import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { AuditRequestContext, AuditService } from '../audit/audit.service';
 import { OutboxService } from '../outbox/outbox.service';
 import { DoubleEntryLedgerService } from '../ledger/domain/services/double-entry.service';
-import { ensureLedgerAccount } from '../ledger/application/ensure-ledger-account';
+import { LedgerPostingService } from '../ledger/application/ledger-posting.service';
 import { Money } from '../common/domain/value-objects/money.vo';
 import { hashRequest, isUniqueConstraintError } from '../common/application/request-hash';
 import {
@@ -51,8 +51,6 @@ export const MAX_CARD_DAILY_LIMIT = 5_000_000n;
 export const MAX_OPEN_CARDS_PER_ACCOUNT = 10;
 /** Consecutive wrong security codes before the card is blocked. */
 export const MAX_CVV_ATTEMPTS = 3;
-
-const MERCHANT_SETTLEMENT_CODE = 'merchant-settlement';
 
 interface LockedCardRow {
   id: string;
@@ -82,6 +80,7 @@ export class CardsService {
     private readonly auditService: AuditService,
     private readonly outboxService: OutboxService,
     private readonly doubleEntryService: DoubleEntryLedgerService,
+    private readonly ledgerPosting: LedgerPostingService,
   ) {}
 
   async createCard(
@@ -341,12 +340,10 @@ export class CardsService {
     }
 
     const amount = Money.fromMinorUnits(dto.amount, dto.currency);
-    const merchantSettlementId = await ensureLedgerAccount(this.prisma, {
-      code: MERCHANT_SETTLEMENT_CODE,
-      name: 'Card merchant settlement',
-      currency: amount.currency,
-      accountType: 'liability',
-    });
+    const merchantSettlementId = await this.ledgerPosting.internalAccountId(
+      'merchantSettlement',
+      amount.currency,
+    );
 
     try {
       return await this.prisma.$transaction(async tx => {
@@ -415,18 +412,12 @@ export class CardsService {
           return this.toTransactionResponse(declined);
         }
 
-        const debited = await tx.$executeRaw`
-          UPDATE accounts
-          SET balance = balance - ${amount.amount}, version = version + 1, updated_at = NOW()
-          WHERE id = ${account.id} AND balance >= ${amount.amount}
-        `;
-        if (debited !== 1) {
-          throw new ConflictException('Account balance changed while authorizing the purchase');
-        }
         if (card.cvv_failed_attempts > 0) {
           await tx.card.update({ where: { id: card.id }, data: { cvvFailedAttempts: 0 } });
         }
 
+        // Funds were checked under the account lock; the posting debits the account and the
+        // non-negative balance constraint rejects it if that check were ever bypassed.
         const ledgerTransaction = this.doubleEntryService.createTransaction({
           description: `Card purchase at ${dto.merchantName}`,
           referenceType: 'card_purchase',
@@ -436,25 +427,7 @@ export class CardsService {
             { ledgerAccountId: merchantSettlementId, entryType: 'credit', amount },
           ],
         });
-        await tx.ledgerTransaction.create({
-          data: {
-            id: ledgerTransaction.id,
-            description: ledgerTransaction.description,
-            referenceType: ledgerTransaction.referenceType,
-            referenceId: ledgerTransaction.referenceId,
-            entries: {
-              create: ledgerTransaction.entries.map(entry => ({
-                id: entry.id,
-                accountId: entry.accountId,
-                ledgerAccountId: entry.ledgerAccountId,
-                entryType: entry.entryType,
-                amount: entry.amount.amount,
-                currency: entry.amount.currency,
-                sequenceNumber: entry.sequenceNumber,
-              })),
-            },
-          },
-        });
+        await this.ledgerPosting.post(tx, ledgerTransaction);
 
         const approved = await tx.cardTransaction.create({
           data: {
