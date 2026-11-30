@@ -10,7 +10,7 @@ import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 /**
  * Bootstrap function initializing the HTTP application server.
  */
-async function bootstrap(): Promise<unknown> {
+async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
   });
@@ -32,7 +32,9 @@ async function bootstrap(): Promise<unknown> {
   );
 
   const configService = app.get(ConfigService);
-  const port = configService.get<number>('PORT', 3001);
+  const port = process.env.PORT
+    ? Number(process.env.PORT)
+    : configService.get<number>('PORT', 3001);
   const corsOrigin = configService.get<string>('CORS_ORIGIN', 'http://localhost:3000');
   const trustProxy = configService.get<number>('TRUST_PROXY', 0);
 
@@ -57,45 +59,8 @@ async function bootstrap(): Promise<unknown> {
     });
   }
 
-  if (process.env.VERCEL) {
-    await app.init();
-    return app.getHttpAdapter().getInstance();
-  }
-
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
   pinoLogger.log(`API service successfully listening on port ${port}`);
-  return app.getHttpAdapter().getInstance();
 }
 
-let cachedHandler: ((req: unknown, res: unknown) => Promise<void>) | null = null;
-
-if (!process.env.VERCEL) {
-  void bootstrap();
-}
-
-interface ServerlessResponse {
-  status: (code: number) => { json: (body: unknown) => void };
-}
-
-export default async function handler(req: unknown, res: unknown): Promise<unknown> {
-  try {
-    if (!cachedHandler) {
-      cachedHandler = (await bootstrap()) as (req: unknown, res: unknown) => Promise<void>;
-    }
-    return await cachedHandler(req, res);
-  } catch (error) {
-    if (
-      res &&
-      typeof res === 'object' &&
-      'status' in res &&
-      typeof (res as ServerlessResponse).status === 'function'
-    ) {
-      return (res as ServerlessResponse).status(500).json({
-        statusCode: 500,
-        error: 'BootstrapError',
-        message: error instanceof Error ? error.message : String(error),
-      });
-    }
-    throw error;
-  }
-}
+void bootstrap();
