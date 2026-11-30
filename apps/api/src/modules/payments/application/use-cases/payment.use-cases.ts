@@ -20,6 +20,7 @@ import { AuditService } from '../../../audit/audit.service';
 import { OutboxService } from '../../../outbox/outbox.service';
 import { assertCanReadCustomer } from '../../../auth/application/policies/resource-access.policy';
 import { DoubleEntryLedgerService } from '../../../ledger/domain/services/double-entry.service';
+import { LedgerPostingService } from '../../../ledger/application/ledger-posting.service';
 import { hashRequest, isUniqueConstraintError } from '../../../common/application/request-hash';
 import { AuditRequestContext } from '../../../audit/audit.service';
 import type { CursorPagination } from '../../../common/application/cursor-pagination';
@@ -43,6 +44,7 @@ export class ProcessPaymentUseCase {
     private readonly auditService: AuditService,
     private readonly outboxService: OutboxService,
     private readonly doubleEntryService: DoubleEntryLedgerService,
+    private readonly ledgerPosting: LedgerPostingService,
   ) {}
 
   async execute(
@@ -85,6 +87,10 @@ export class ProcessPaymentUseCase {
 
     const paymentAmount = Money.fromMinorUnits(dto.amount, dto.currency);
     const paymentId = randomUUID();
+    const paymentClearingId = await this.ledgerPosting.internalAccountId(
+      'paymentClearing',
+      paymentAmount.currency,
+    );
 
     // 2. Process payment atomically inside database transaction
     let transactionResult: Payment;
@@ -147,57 +153,16 @@ export class ProcessPaymentUseCase {
           );
         }
 
-        const currentBalance = Money.fromMinorUnits(accountRow.balance, accountRow.currency);
-        const updatedBalance = currentBalance.add(paymentAmount);
-
-        // Update account balance
-        await tx.account.update({
-          where: { id: accountRow.id },
-          data: {
-            balance: updatedBalance.amount,
-            version: accountRow.version + 1,
-          },
-        });
-
-        const clearingAccount = await tx.ledgerAccount.upsert({
-          where: { code_currency: { code: 'payment-clearing', currency: paymentAmount.currency } },
-          create: {
-            id: randomUUID(),
-            code: 'payment-clearing',
-            name: 'Incoming payment clearing',
-            currency: paymentAmount.currency,
-            accountType: 'asset',
-          },
-          update: {},
-        });
-
-        const ledgerTransaction = this.doubleEntryService.createIncomingPaymentTransaction({
-          paymentId,
-          destinationAccountId: accountRow.id,
-          clearingLedgerAccountId: clearingAccount.id,
-          amount: paymentAmount,
-          description: `Payment received via ${dto.method}: ${dto.description ?? 'incoming funds'}`,
-        });
-
-        await tx.ledgerTransaction.create({
-          data: {
-            id: ledgerTransaction.id,
-            description: ledgerTransaction.description,
-            referenceType: ledgerTransaction.referenceType,
-            referenceId: ledgerTransaction.referenceId,
-            entries: {
-              create: ledgerTransaction.entries.map(entry => ({
-                id: entry.id,
-                accountId: entry.accountId,
-                ledgerAccountId: entry.ledgerAccountId,
-                entryType: entry.entryType,
-                amount: entry.amount.amount,
-                currency: entry.amount.currency,
-                sequenceNumber: entry.sequenceNumber,
-              })),
-            },
-          },
-        });
+        await this.ledgerPosting.post(
+          tx,
+          this.doubleEntryService.createIncomingPaymentTransaction({
+            paymentId,
+            destinationAccountId: accountRow.id,
+            clearingLedgerAccountId: paymentClearingId,
+            amount: paymentAmount,
+            description: `Payment received via ${dto.method}: ${dto.description ?? 'incoming funds'}`,
+          }),
+        );
 
         // Persist payment record
         const rawPayment = await tx.payment.create({

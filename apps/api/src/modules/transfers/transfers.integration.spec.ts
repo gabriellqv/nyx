@@ -7,6 +7,7 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { AllExceptionsFilter } from '../../common/filters/http-exception.filter';
 import { createTestAccessToken } from '../../testing/auth-test-helper';
+import { fundAccount } from '../../testing/financial-fixtures';
 import { CORRELATION_ID_HEADER } from '../../common/middleware/correlation-id.middleware';
 
 describe('Financial Domain Integration Tests', () => {
@@ -77,10 +78,11 @@ describe('Financial Domain Integration Tests', () => {
           currency,
           type: 'checking',
           status: 'active',
-          balance,
+          balance: 0n,
         },
       });
 
+      // The opening posting funds the account; the database applies it to the balance.
       if (balance > 0n) {
         const openingFunds = await prisma.ledgerAccount.upsert({
           where: { code_currency: { code: 'opening-funds', currency } },
@@ -442,9 +444,10 @@ describe('Financial Domain Integration Tests', () => {
 
     it('should preserve amounts above the JavaScript safe integer range in requests and responses', async () => {
       const exactAmount = 9007199254740993n;
-      await prisma.account.update({
-        where: { id: accountAId },
-        data: { balance: exactAmount },
+      await fundAccount(prisma, {
+        accountId: accountAId,
+        currency: 'USD',
+        amount: exactAmount - 100000n,
       });
 
       const response = await request(app.getHttpServer())

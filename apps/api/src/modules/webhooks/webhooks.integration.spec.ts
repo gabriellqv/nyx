@@ -8,6 +8,7 @@ import { AppModule } from '../../app.module';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { AllExceptionsFilter } from '../../common/filters/http-exception.filter';
 import { createTestAccessToken } from '../../testing/auth-test-helper';
+import { createFundedAccount } from '../../testing/financial-fixtures';
 
 describe('Webhooks and Transactional Outbox Integration Tests', () => {
   let app: INestApplication;
@@ -214,18 +215,13 @@ describe('Webhooks and Transactional Outbox Integration Tests', () => {
         },
       });
 
-      const accAId = randomUUID();
-      const accBId = randomUUID();
-      await prisma.account.create({
-        data: {
-          id: accAId,
-          customerId: custId,
-          accountNumber: 'ACC-WH-A',
-          currency: 'USD',
-          balance: 50000n,
-          status: 'active',
-        },
+      const accAId = await createFundedAccount(prisma, {
+        customerId: custId,
+        accountNumber: 'ACC-WH-A',
+        currency: 'USD',
+        balance: 50000n,
       });
+      const accBId = randomUUID();
       await prisma.account.create({
         data: {
           id: accBId,

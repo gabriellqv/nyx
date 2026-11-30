@@ -23,7 +23,7 @@ This is a personal project, not a product in production. It runs end to end loca
 
 ### Double-entry ledger
 
-Every movement is a `LedgerTransaction` with at least two `LedgerEntry` rows, and the database rejects unbalanced postings. Customer account balances are transactionally updated projections that are reconciled against ledger entries; they are not the accounting source of truth. Internal clearing accounts are currency-specific ledger accounts, not customer accounts.
+Every movement is a `LedgerTransaction` with at least two `LedgerEntry` rows, and the database rejects unbalanced postings. The ledger is the source of truth: customer account balances are a projection that the database maintains itself. Inserting a ledger entry for a customer account applies its amount to the balance in the same statement (credits increase it, debits decrease it), accounts open with a zero balance, and any other change to a balance is rejected. Application code has a single write path, `LedgerPostingService`, and never updates a balance directly, so a balance cannot drift from its ledger. Internal clearing accounts are currency-specific ledger accounts, not customer accounts, and are created outside the posting transaction so concurrent first-time postings do not collide.
 
 ### Concurrency control
 
@@ -61,7 +61,9 @@ Events are written to an `Outbox` table in the same transaction that commits the
 
 ### Reconciliation
 
-The reconciliation engine sums historical debits and credits for an account and compares the result with the stored balance. Any difference is flagged with the metadata needed to investigate. This is the safety net for bugs that slip past the other guarantees.
+The reconciliation engine sums historical debits and credits for an account and compares the result with the stored balance. Any difference is flagged with the metadata needed to investigate. Because balances are maintained by the database from the ledger, a discrepancy now means someone bypassed those rules, for example with a manual database change; reconciliation is the detector for that.
+
+An integration test runs a concurrent mixed workload of transfers, deposits, payments, card purchases, and reversals, then checks that every balance equals its ledger, that no balance is negative, and that debits equal credits in every currency.
 
 ---
 

@@ -1,8 +1,5 @@
 import { Money } from '../../../common/domain/value-objects/money.vo';
-import {
-  AccountInactiveException,
-  InsufficientFundsException,
-} from '../../../common/domain/exceptions/domain.exception';
+import { InsufficientFundsException } from '../../../common/domain/exceptions/domain.exception';
 
 export type AccountType = 'checking' | 'savings' | 'internal';
 export type AccountStatus = 'active' | 'frozen' | 'closed';
@@ -66,32 +63,6 @@ export class Account {
     return this.currentStatus === 'active';
   }
 
-  /**
-   * Applies a debit operation, reducing the account balance.
-   */
-  debit(amount: Money): void {
-    this.assertIsActive();
-    if (this.currentBalance.amount < amount.amount) {
-      throw new InsufficientFundsException(
-        `Insufficient funds in account ${this.accountNumber}. Available: ${this.currentBalance.amount}, Requested: ${amount.amount}`,
-      );
-    }
-
-    this.currentBalance = this.currentBalance.subtract(amount);
-    this.currentVersion += 1;
-    this.lastUpdatedAt = new Date();
-  }
-
-  /**
-   * Applies a credit operation, increasing the account balance.
-   */
-  credit(amount: Money): void {
-    this.assertIsActive();
-    this.currentBalance = this.currentBalance.add(amount);
-    this.currentVersion += 1;
-    this.lastUpdatedAt = new Date();
-  }
-
   freeze(): void {
     this.currentStatus = 'frozen';
     this.lastUpdatedAt = new Date();
@@ -103,13 +74,5 @@ export class Account {
     }
     this.currentStatus = 'closed';
     this.lastUpdatedAt = new Date();
-  }
-
-  private assertIsActive(): void {
-    if (!this.isActive()) {
-      throw new AccountInactiveException(
-        `Account ${this.accountNumber} is ${this.currentStatus} and cannot process transactions`,
-      );
-    }
   }
 }

@@ -8,6 +8,7 @@ import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { AllExceptionsFilter } from '../../common/filters/http-exception.filter';
 import { CORRELATION_ID_HEADER } from '../../common/middleware/correlation-id.middleware';
 import { createTestAccessToken } from '../../testing/auth-test-helper';
+import { createFundedAccount, fundAccount } from '../../testing/financial-fixtures';
 
 describe('Auth, Security, and Audit Integration Tests', () => {
   let app: INestApplication;
@@ -259,28 +260,18 @@ describe('Auth, Security, and Audit Integration Tests', () => {
         },
       });
 
-      accountAId = randomUUID();
-      await prisma.account.create({
-        data: {
-          id: accountAId,
-          customerId: customerAId,
-          accountNumber: 'ACC-A-001',
-          currency: 'USD',
-          balance: 100000n,
-          status: 'active',
-        },
+      accountAId = await createFundedAccount(prisma, {
+        customerId: customerAId,
+        accountNumber: 'ACC-A-001',
+        currency: 'USD',
+        balance: 100000n,
       });
 
-      accountBId = randomUUID();
-      await prisma.account.create({
-        data: {
-          id: accountBId,
-          customerId: customerBId,
-          accountNumber: 'ACC-B-001',
-          currency: 'USD',
-          balance: 50000n,
-          status: 'active',
-        },
+      accountBId = await createFundedAccount(prisma, {
+        customerId: customerBId,
+        accountNumber: 'ACC-B-001',
+        currency: 'USD',
+        balance: 50000n,
       });
 
       tokenUserA = await createTestAccessToken(app, {
@@ -362,9 +353,10 @@ describe('Auth, Security, and Audit Integration Tests', () => {
     });
 
     it('should return large account balances without converting them to numbers', async () => {
-      await prisma.account.update({
-        where: { id: accountAId },
-        data: { balance: 9007199254740993n },
+      await fundAccount(prisma, {
+        accountId: accountAId,
+        currency: 'USD',
+        amount: 9007199254740993n - 100000n,
       });
 
       const response = await request(app.getHttpServer())
@@ -452,7 +444,14 @@ describe('Auth, Security, and Audit Integration Tests', () => {
       expect(retry.body.balance).toBe(concurrentResponses[0]?.body.balance);
       const account = await prisma.account.findUnique({ where: { id: accountAId } });
       expect(account?.balance).toBe(101000n);
-      expect(await prisma.ledgerEntry.count({ where: { accountId: accountAId } })).toBe(1);
+      const depositRecord = await prisma.deposit.findFirstOrThrow({
+        where: { accountId: accountAId, idempotencyKey },
+      });
+      expect(
+        await prisma.ledgerTransaction.count({
+          where: { referenceType: 'deposit', referenceId: depositRecord.id },
+        }),
+      ).toBe(1);
     });
 
     it('should reject reuse of a deposit idempotency key with a different request', async () => {
