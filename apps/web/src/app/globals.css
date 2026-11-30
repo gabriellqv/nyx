@@ -59,3 +59,19 @@ body {
 .rotate-y-180 {
   transform: rotateY(180deg);
 }
+
+/* Toast Floating Notifications */
+@keyframes toastEnter {
+  from {
+    transform: translateY(16px) scale(0.96);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-toast-enter {
+  animation: toastEnter 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
