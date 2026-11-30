@@ -13,6 +13,7 @@
     "predev": "docker compose up -d",
     "dev": "pnpm --recursive --parallel run dev",
     "test": "pnpm --recursive run test",
+    "test:e2e": "pnpm --filter @nyx/e2e test:e2e",
     "typecheck": "pnpm --recursive run typecheck",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

@@ -278,6 +278,7 @@ export interface TranslationDictionary {
     protocolCol: string;
     ledgerArchitecture: string;
     doubleEntryInvariants: string;
+    apiDocs: string;
     complianceCol: string;
     securityPolicy: string;
     termsOfCustody: string;

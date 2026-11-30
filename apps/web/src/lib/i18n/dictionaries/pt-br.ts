@@ -311,6 +311,7 @@ export const ptBR: TranslationDictionary = {
     protocolCol: 'Protocolo e Motor',
     ledgerArchitecture: 'Arquitetura do Razão',
     doubleEntryInvariants: 'Invariantes de Partidas Dobradas',
+    apiDocs: 'Documentação da API (OpenAPI)',
     complianceCol: 'Conformidade e Segurança',
     securityPolicy: 'Política de Segurança',
     termsOfCustody: 'Termos de Custódia',
