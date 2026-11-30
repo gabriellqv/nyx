@@ -31,13 +31,14 @@ RUN pnpm --filter @nyx/contracts build \
 # The Prisma client is generated against the bundle's own node_modules.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
   pnpm --filter @nyx/api deploy --prod /deploy \
-  && rm -rf /deploy/src /deploy/scripts /deploy/dist /deploy/tsconfig*.json /deploy/jest.config.ts \
+  && rm -rf /deploy/src /deploy/scripts /deploy/dist /deploy/tsconfig*.json /deploy/jest.config.ts /deploy/prisma/seed.ts /deploy/prisma/create-admin.ts \
   && cp -r apps/api/dist /deploy/dist \
   && apps/api/node_modules/.bin/prisma generate --schema /deploy/prisma/schema.prisma
 
 # Migration bundle: the schema, the migrations, and the exact Prisma CLI version in the lockfile.
 RUN mkdir /migrate \
   && cp -r apps/api/prisma /migrate/prisma \
+  && rm -f /migrate/prisma/seed.ts /migrate/prisma/create-admin.ts \
   && node -p "require('./apps/api/node_modules/prisma/package.json').version" > /migrate/prisma-version
 
 # ---------------------------------------------------------------------------

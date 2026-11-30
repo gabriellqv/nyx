@@ -12,6 +12,6 @@ try {
 
 export default {
   migrations: {
-    seed: 'node --env-file-if-exists=../../.env scripts/seed.mts',
+    seed: 'tsx prisma/seed.ts',
   },
 };
