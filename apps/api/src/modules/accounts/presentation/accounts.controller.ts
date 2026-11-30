@@ -21,7 +21,8 @@ import {
   type LedgerReconciliationResponse,
   type UserProfile,
 } from '@nyx/contracts';
-import { cursorPaginationSchema } from '@nyx/contracts';
+import { cursorPaginationSchema, statementQuerySchema, type StatementPage } from '@nyx/contracts';
+import { GetAccountStatementUseCase } from '../application/use-cases/statement.use-case';
 import {
   CreateAccountUseCase,
   GetAccountUseCase,
@@ -41,6 +42,7 @@ export class AccountsController {
     private readonly listAccountsUseCase: ListAccountsUseCase,
     private readonly depositFundsUseCase: DepositFundsUseCase,
     private readonly reconcileAccountUseCase: ReconcileAccountUseCase,
+    private readonly getAccountStatementUseCase: GetAccountStatementUseCase,
   ) {}
 
   @Post()
@@ -111,5 +113,18 @@ export class AccountsController {
     @CurrentUser() user: UserProfile,
   ): Promise<LedgerReconciliationResponse> {
     return this.reconcileAccountUseCase.execute(id, user);
+  }
+
+  @Get(':id/statement')
+  async statement(
+    @Param('id') id: string,
+    @Query() query: Record<string, string | undefined>,
+    @CurrentUser() user: UserProfile,
+  ): Promise<StatementPage> {
+    const parseResult = statementQuerySchema.safeParse(query);
+    if (!parseResult.success) {
+      throw new BadRequestException(parseResult.error.format());
+    }
+    return this.getAccountStatementUseCase.execute(id, parseResult.data, user);
   }
 }

@@ -400,25 +400,17 @@ export interface TranslationDictionary {
   statement: {
     title: string;
     subtitle: string;
-    filterPeriod: string;
     allPeriods: string;
     last7Days: string;
     last30Days: string;
     thisMonth: string;
-    filterType: string;
     allTypes: string;
     inflow: string;
     outflow: string;
     searchPlaceholder: string;
     viewReceipt: string;
-    receiptTitle: string;
     receiptSubtitle: string;
     digitalAuth: string;
-    originAccount: string;
-    destinationAccount: string;
-    idempotency: string;
-    channel: string;
-    status: string;
     amount: string;
     date: string;
     close: string;
@@ -426,7 +418,6 @@ export interface TranslationDictionary {
     emptyResults: string;
     showingTransactions: (count: number) => string;
     accountFilterLabel: string;
-    allAccountsOption: string;
     periodFilterLabel: string;
     flowFilterLabel: string;
     atomicTransferFallback: string;
@@ -435,11 +426,19 @@ export interface TranslationDictionary {
     fromPrefix: string;
     toPrefix: string;
     accountPrefix: string;
-    settledStatus: string;
-    reversedStatus: string;
-    settledLedgerBadge: string;
-    reversedLedgerBadge: string;
-    atomicSettlementChannel: string;
     transactionId: string;
+    balanceAfter: string;
+    currentBalance: string;
+    counterparty: string;
+    description: string;
+    entryType: string;
+    loadMore: string;
+    loading: string;
+    loadFailed: string;
+    postedInLedger: string;
+    kinds: Record<
+      'transfer' | 'reversal' | 'deposit' | 'payment' | 'card_purchase' | 'adjustment',
+      string
+    >;
   };
 }
