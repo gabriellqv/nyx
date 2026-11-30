@@ -4,7 +4,7 @@
     "api": {
       "root": "apps/api",
       "framework": "nestjs",
-      "buildCommand": "prisma generate && prisma migrate deploy && tsc -p tsconfig.build.json"
+      "buildCommand": "prisma generate && tsc -p tsconfig.build.json"
     },
     "web": {
       "root": "apps/web",
