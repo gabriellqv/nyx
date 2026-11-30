@@ -95,6 +95,9 @@ model LedgerEntry {
   amount         BigInt
   currency        String   @db.VarChar(3)
   sequenceNumber  Int      @map("sequence_number")
+  /// Position in the account history and balance right after this entry; set by the database.
+  accountSequence BigInt?  @map("account_sequence")
+  balanceAfter    BigInt?  @map("balance_after")
   createdAt       DateTime @default(now()) @map("created_at")
 
   transaction   LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
@@ -102,6 +105,7 @@ model LedgerEntry {
   ledgerAccount LedgerAccount?    @relation(fields: [ledgerAccountId], references: [id])
 
   @@unique([transactionId, sequenceNumber])
+  @@unique([accountId, accountSequence])
   @@index([accountId])
   @@index([ledgerAccountId])
   @@index([transactionId])
