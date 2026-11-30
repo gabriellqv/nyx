@@ -62,10 +62,14 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps): React.JSX.Elem
       if (response.status === 429) {
         throw new Error(t.auth.tooManyAttempts);
       }
+      if (response.status === 401 && mode === 'login') {
+        throw new Error(t.auth.invalidCredentials);
+      }
       throw new Error(
-        mode === 'login'
-          ? t.auth.invalidCredentials
-          : await readApiError(response, t.auth.registerFailed),
+        await readApiError(
+          response,
+          mode === 'login' ? t.auth.invalidCredentials : t.auth.registerFailed,
+        ),
       );
     } catch (caught) {
       setError(
