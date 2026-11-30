@@ -23,6 +23,9 @@ export const ptBR: TranslationDictionary = {
     registerFailed: 'Não foi possível criar a conta.',
     haveAccount: 'Já tenho conta',
     noAccount: 'Ainda não tem conta? Cadastre-se',
+    demoAccountsTitle: 'Contas de demonstração',
+    demoAccountsSubtitle: '1 clique para acessar',
+    demoLoginAction: 'Entrar',
   },
   onboarding: {
     title: 'Abra sua conta',

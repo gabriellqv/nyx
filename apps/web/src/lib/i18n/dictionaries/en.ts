@@ -23,6 +23,9 @@ export const en: TranslationDictionary = {
     registerFailed: 'Could not create the account.',
     haveAccount: 'I already have an account',
     noAccount: "Don't have an account? Sign up",
+    demoAccountsTitle: 'Demo accounts',
+    demoAccountsSubtitle: '1-click sign in',
+    demoLoginAction: 'Sign in',
   },
   onboarding: {
     title: 'Open your account',

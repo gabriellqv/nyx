@@ -22,6 +22,9 @@ export interface TranslationDictionary {
     registerFailed: string;
     haveAccount: string;
     noAccount: string;
+    demoAccountsTitle: string;
+    demoAccountsSubtitle: string;
+    demoLoginAction: string;
   };
   onboarding: {
     title: string;

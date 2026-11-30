@@ -34,25 +34,17 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps): React.JSX.Elem
     setPassword('');
   };
 
-  const handleSubmit = async (event: React.FormEvent): Promise<void> => {
-    event.preventDefault();
+  const performLogin = async (loginEmail: string, loginPassword: string): Promise<void> => {
+    setEmail(loginEmail);
+    setPassword(loginPassword);
     setError(null);
-
-    if (mode === 'register') {
-      const parsed = registerUserSchema.safeParse({ name, email, password });
-      if (!parsed.success) {
-        setError(parsed.error.issues[0]?.message ?? t.auth.registerFailed);
-        return;
-      }
-    }
-
     setSubmitting(true);
     try {
-      const response = await fetch(`${API_URL}/auth/${mode}`, {
+      const response = await fetch(`${API_URL}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(mode === 'login' ? { email, password } : { name, email, password }),
+        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
       });
       if (response.ok) {
         setPassword('');
@@ -62,15 +54,10 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps): React.JSX.Elem
       if (response.status === 429) {
         throw new Error(t.auth.tooManyAttempts);
       }
-      if (response.status === 401 && mode === 'login') {
+      if (response.status === 401) {
         throw new Error(t.auth.invalidCredentials);
       }
-      throw new Error(
-        await readApiError(
-          response,
-          mode === 'login' ? t.auth.invalidCredentials : t.auth.registerFailed,
-        ),
-      );
+      throw new Error(await readApiError(response, t.auth.invalidCredentials));
     } catch (caught) {
       setError(
         caught instanceof TypeError
@@ -78,6 +65,51 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps): React.JSX.Elem
           : caught instanceof Error
             ? caught.message
             : t.auth.invalidCredentials,
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmit = async (event: React.FormEvent): Promise<void> => {
+    event.preventDefault();
+    setError(null);
+
+    if (mode === 'login') {
+      await performLogin(email, password);
+      return;
+    }
+
+    const parsed = registerUserSchema.safeParse({ name, email, password });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? t.auth.registerFailed);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const response = await fetch(`${API_URL}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ name, email, password }),
+      });
+      if (response.ok) {
+        setPassword('');
+        onAuthenticated((await response.json()) as AuthResponse);
+        return;
+      }
+      if (response.status === 429) {
+        throw new Error(t.auth.tooManyAttempts);
+      }
+      throw new Error(await readApiError(response, t.auth.registerFailed));
+    } catch (caught) {
+      setError(
+        caught instanceof TypeError
+          ? t.auth.apiOfflineWarning
+          : caught instanceof Error
+            ? caught.message
+            : t.auth.registerFailed,
       );
     } finally {
       setSubmitting(false);
@@ -188,6 +220,63 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps): React.JSX.Elem
               {isRegister ? t.auth.haveAccount : t.auth.noAccount}
             </button>
           </form>
+
+          {!isRegister && (
+            <div className="mt-6 pt-5 border-t border-nyx-border/80">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-[11px] font-semibold text-nyx-muted uppercase tracking-wider">
+                  {t.auth.demoAccountsTitle}
+                </span>
+                <span className="text-[10px] text-nyx-muted/70">{t.auth.demoAccountsSubtitle}</span>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => performLogin('gabriel@nyx.app', 'Gabriel2026!#Nyx')}
+                  className="w-full text-left p-3 rounded bg-nyx-sidebar hover:bg-nyx-surface border border-nyx-border hover:border-nyx-highlight/40 transition group flex items-center justify-between"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-nyx-text group-hover:text-nyx-highlight transition">
+                        Gabriel Queiroz
+                      </span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 font-mono font-medium">
+                        Admin
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-nyx-muted mt-0.5 font-mono">gabriel@nyx.app</p>
+                  </div>
+                  <span className="text-xs text-nyx-muted group-hover:text-nyx-highlight font-medium transition">
+                    {t.auth.demoLoginAction} &rarr;
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => performLogin('cliente@nyx.app', 'NyxClient2026!#Secure')}
+                  className="w-full text-left p-3 rounded bg-nyx-sidebar hover:bg-nyx-surface border border-nyx-border hover:border-nyx-highlight/40 transition group flex items-center justify-between"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-nyx-text group-hover:text-nyx-highlight transition">
+                        Marina Costa
+                      </span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono font-medium">
+                        Cliente
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-nyx-muted mt-0.5 font-mono">cliente@nyx.app</p>
+                  </div>
+                  <span className="text-xs text-nyx-muted group-hover:text-nyx-highlight font-medium transition">
+                    {t.auth.demoLoginAction} &rarr;
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       </div>
 
