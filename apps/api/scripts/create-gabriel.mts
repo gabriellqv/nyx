@@ -342,7 +342,11 @@ async function main() {
           createdAt: purchaseDate,
           legs: [
             { accountId: checkingAccountId, entryType: 'debit', amount: purchase.amount },
-            { ledgerAccountId: merchantSettlement.id, entryType: 'credit', amount: purchase.amount },
+            {
+              ledgerAccountId: merchantSettlement.id,
+              entryType: 'credit',
+              amount: purchase.amount,
+            },
           ],
         });
         await tx.cardTransaction.create({

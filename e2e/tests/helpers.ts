@@ -1,8 +1,8 @@
 import { type Page, expect } from '@playwright/test';
 
 export const DEMO_USER = {
-  email: 'cliente@nyx.local',
-  password: 'demo-password-123',
+  email: process.env.NYX_DEMO_EMAIL ?? 'cliente@nyx.app',
+  password: process.env.NYX_DEMO_PASSWORD ?? 'NyxClient2026!#Secure',
 };
 
 export const ADMIN_USER = {

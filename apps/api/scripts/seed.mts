@@ -34,15 +34,8 @@ const prisma = new PrismaClient();
 const GABRIEL_EMAIL = (process.env.GABRIEL_EMAIL ?? 'gabriel@nyx.app').trim().toLowerCase();
 const GABRIEL_PASSWORD = process.env.GABRIEL_PASSWORD ?? 'Gabriel2026!#Nyx';
 
-const MARINA_EMAIL = (
-  process.env.NYX_DEMO_EMAIL && process.env.NYX_DEMO_EMAIL !== 'cliente@nyx.local'
-    ? process.env.NYX_DEMO_EMAIL
-    : 'cliente@nyx.app'
-).trim().toLowerCase();
-const MARINA_PASSWORD =
-  process.env.NYX_DEMO_PASSWORD && process.env.NYX_DEMO_PASSWORD !== 'change-this-demo-password'
-    ? process.env.NYX_DEMO_PASSWORD
-    : 'NyxClient2026!#Secure';
+const MARINA_EMAIL = (process.env.NYX_DEMO_EMAIL ?? 'cliente@nyx.app').trim().toLowerCase();
+const MARINA_PASSWORD = process.env.NYX_DEMO_PASSWORD ?? 'NyxClient2026!#Secure';
 
 const ids = {
   customers: {
@@ -415,13 +408,7 @@ async function seed(): Promise<void> {
       await tx.pixKey.deleteMany({
         where: {
           keyValue: {
-            in: [
-              '39281746520',
-              '52998224725',
-              '11144477735',
-              '+5511998765432',
-              '+5511988887777',
-            ],
+            in: ['39281746520', '52998224725', '11144477735', '+5511998765432', '+5511988887777'],
           },
         },
       });
@@ -431,15 +418,27 @@ async function seed(): Promise<void> {
         { accountId: gabrielCheckingId, keyType: 'email', keyValue: GABRIEL_EMAIL },
         { accountId: gabrielCheckingId, keyType: 'cpf', keyValue: '12345678909' },
         { accountId: gabrielCheckingId, keyType: 'phone', keyValue: '+5511900000001' },
-        { accountId: gabrielCheckingId, keyType: 'random', keyValue: 'e5a1b2c3-4d5e-6f7a-8b9c-0d1e2f3a4b01' },
+        {
+          accountId: gabrielCheckingId,
+          keyType: 'random',
+          keyValue: 'e5a1b2c3-4d5e-6f7a-8b9c-0d1e2f3a4b01',
+        },
         // Marina (100% fictional test data)
         { accountId: marinaCheckingId, keyType: 'email', keyValue: MARINA_EMAIL },
         { accountId: marinaCheckingId, keyType: 'cpf', keyValue: '98765432100' },
         { accountId: marinaCheckingId, keyType: 'phone', keyValue: '+5511900000002' },
-        { accountId: marinaCheckingId, keyType: 'random', keyValue: 'e5a1b2c3-4d5e-6f7a-8b9c-0d1e2f3a4b02' },
+        {
+          accountId: marinaCheckingId,
+          keyType: 'random',
+          keyValue: 'e5a1b2c3-4d5e-6f7a-8b9c-0d1e2f3a4b02',
+        },
         // Rafael & Bakery
         { accountId: rafaelCheckingId, keyType: 'cpf', keyValue: '11122233396' },
-        { accountId: bakeryCheckingId, keyType: 'random', keyValue: 'e5a1b2c3-4d5e-6f7a-8b9c-0d1e2f3a4b03' },
+        {
+          accountId: bakeryCheckingId,
+          keyType: 'random',
+          keyValue: 'e5a1b2c3-4d5e-6f7a-8b9c-0d1e2f3a4b03',
+        },
       ];
 
       for (const pix of pixKeysToEnsure) {
@@ -585,7 +584,11 @@ async function seed(): Promise<void> {
             createdAt: purchaseDate,
             legs: [
               { accountId: purchase.accountId, entryType: 'debit', amount: purchase.amount },
-              { ledgerAccountId: merchantSettlement.id, entryType: 'credit', amount: purchase.amount },
+              {
+                ledgerAccountId: merchantSettlement.id,
+                entryType: 'credit',
+                amount: purchase.amount,
+              },
             ],
           });
 
@@ -736,7 +739,9 @@ async function seed(): Promise<void> {
   console.log('Seed completed successfully!');
   console.log(`User 1 (Admin): ${GABRIEL_EMAIL} | Password: ${GABRIEL_PASSWORD}`);
   console.log(`User 2 (Client): ${MARINA_EMAIL} | Password: ${MARINA_PASSWORD}`);
-  console.log('Accounts: Gabriel (0001-200001-0, 0001-200002-8), Marina (0001-100001-4, 0001-100002-2)');
+  console.log(
+    'Accounts: Gabriel (0001-200001-0, 0001-200002-8), Marina (0001-100001-4, 0001-100002-2)',
+  );
   console.log('Inter-user transfers and Pix seeded.');
 
   await reconcile();

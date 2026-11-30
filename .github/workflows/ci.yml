@@ -151,8 +151,8 @@ jobs:
       CORS_ORIGIN: 'http://localhost:3100'
       NYX_ADMIN_EMAIL: 'admin@nyx.local'
       NYX_ADMIN_PASSWORD: 'admin-password-123'
-      NYX_DEMO_EMAIL: 'cliente@nyx.local'
-      NYX_DEMO_PASSWORD: 'demo-password-123'
+      NYX_DEMO_EMAIL: 'cliente@nyx.app'
+      NYX_DEMO_PASSWORD: 'NyxClient2026!#Secure'
       NEXT_PUBLIC_API_URL: 'http://localhost:3101'
       PLAYWRIGHT_BASE_URL: 'http://localhost:3100'
 
