@@ -10,7 +10,9 @@ export const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const SESSION_MAX_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 
 export const REFRESH_TOKEN_COOKIE = 'nyx_refresh_token';
-export const REFRESH_TOKEN_COOKIE_PATH = '/auth';
+export const REFRESH_TOKEN_COOKIE_PATH =
+  process.env.REFRESH_COOKIE_PATH ||
+  (process.env.API_PREFIX || process.env.VERCEL ? '/api/auth' : '/auth');
 
 export const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 export const LOGIN_LOCKOUT_MS = 15 * 60 * 1000;

@@ -1,4 +1,22 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+/**
+ * Resolves the base URL for API requests.
+ * In the browser on Vercel (same-origin), requests route under the `/api` prefix.
+ * In server-side executions (SSR / route handlers), requests use the Vercel service binding `process.env.API_URL`.
+ * In local development, falls back to `NEXT_PUBLIC_API_URL` or `http://localhost:3001`.
+ */
+function resolveApiUrl(): string {
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    return process.env.NEXT_PUBLIC_API_URL;
+  }
+  if (typeof window !== 'undefined') {
+    return process.env.NODE_ENV === 'production' || process.env.VERCEL
+      ? '/api'
+      : 'http://localhost:3001';
+  }
+  return process.env.API_URL ?? 'http://localhost:3001';
+}
+
+export const API_URL = resolveApiUrl();
 
 export type ApiFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
