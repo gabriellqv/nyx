@@ -1196,9 +1196,7 @@ export function FinancialDashboard(): React.JSX.Element {
         )}
 
         {/* TAB: STATEMENT & RECEIPTS */}
-        {activeTab === 'statement' && (
-          <StatementManager accounts={accounts} transfers={transfers} />
-        )}
+        {activeTab === 'statement' && <StatementManager accounts={accounts} apiFetch={apiFetch} />}
 
         {/* TAB 2: ATOMIC TRANSFERS */}
         {activeTab === 'transfers' && (
