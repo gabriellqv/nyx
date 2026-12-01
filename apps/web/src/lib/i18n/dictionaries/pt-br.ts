@@ -106,7 +106,7 @@ export const ptBR: TranslationDictionary = {
     searchPlaceholder: 'Filtrar contas...',
     categoryChecking: 'Conta Corrente',
     categorySettlement: 'Conta de Liquidação',
-    categorySavings: 'Reserva Financeira',
+    categorySavings: 'Conta Poupança',
     categoryInternal: 'Conta Interna',
     thCategory: 'Categoria',
     thCurrency: 'Moeda',

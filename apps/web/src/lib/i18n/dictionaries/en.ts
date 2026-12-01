@@ -106,7 +106,7 @@ export const en: TranslationDictionary = {
     searchPlaceholder: 'Filter accounts...',
     categoryChecking: 'Checking Account',
     categorySettlement: 'Settlement Account',
-    categorySavings: 'Savings Reserve',
+    categorySavings: 'Savings Account',
     categoryInternal: 'Internal Account',
     thCategory: 'Category',
     thCurrency: 'Currency',
