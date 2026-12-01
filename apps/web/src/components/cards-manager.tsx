@@ -414,7 +414,7 @@ export function CardsManager({
               >
                 {/* FRONT FACE */}
                 <div
-                  className={`absolute inset-0 rounded-2xl p-6 sm:p-7 flex flex-col justify-between text-white backface-hidden shadow-2xl transition-all duration-300 ${
+                  className={`absolute inset-0 rounded-2xl p-6 sm:p-7 flex flex-col justify-between text-white backface-hidden overflow-hidden shadow-2xl transition-all duration-300 ${
                     activeCard.status === 'active'
                       ? 'border border-[#7963b5]/60 shadow-[#1f1738]'
                       : 'border border-[#523d24]/60 shadow-black/60 opacity-80'

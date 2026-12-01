@@ -348,7 +348,7 @@ export function PixManager({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
           <label
             htmlFor="pix-acc-select"
             className="text-xs text-nyx-muted font-mono whitespace-nowrap"
@@ -364,12 +364,15 @@ export function PixManager({
             }}
             accounts={pixAccounts}
             size="sm"
-            className="min-w-[240px] sm:min-w-[280px]"
+            className="w-full sm:w-auto sm:min-w-[280px]"
           />
         </div>
       </div>
 
-      <div className="flex items-center gap-2 border-b border-nyx-border pb-2" role="tablist">
+      <div
+        className="flex flex-wrap items-center gap-2 border-b border-nyx-border pb-2"
+        role="tablist"
+      >
         <button
           type="button"
           role="tab"

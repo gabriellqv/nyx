@@ -108,7 +108,7 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
             <label
               htmlFor="statement-account"
               className="text-xs text-nyx-muted font-mono whitespace-nowrap"
@@ -121,7 +121,7 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
               onChange={setChosenAccountId}
               accounts={accounts}
               size="sm"
-              className="min-w-[240px] sm:min-w-[280px]"
+              className="w-full sm:w-auto sm:min-w-[280px]"
             />
           </div>
         </div>
@@ -153,7 +153,7 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div
-              className="flex items-center gap-1.5"
+              className="flex flex-wrap items-center gap-1.5"
               role="group"
               aria-label={t.statement.periodFilterLabel}
             >
@@ -174,7 +174,7 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
             </div>
 
             <div
-              className="flex items-center gap-1.5"
+              className="flex flex-wrap items-center gap-1.5"
               role="group"
               aria-label={t.statement.flowFilterLabel}
             >

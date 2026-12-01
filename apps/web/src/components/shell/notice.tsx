@@ -231,7 +231,7 @@ export function ToastContainer(): React.JSX.Element | null {
     <div
       aria-live="polite"
       aria-atomic="true"
-      className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-[9999] flex flex-col gap-2.5 pointer-events-none max-w-sm w-full"
+      className="fixed bottom-24 lg:bottom-6 left-4 right-4 sm:left-auto sm:right-6 z-[9999] flex flex-col gap-2.5 pointer-events-none sm:max-w-sm sm:w-full"
     >
       {toasts.map(toast => {
         const style = toastStyles[toast.type] ?? toastStyles.info;

@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
   const initial = user?.email ? user.email.charAt(0).toUpperCase() : 'N';
 
   return (
-    <div className="min-h-dvh bg-nyx-background text-nyx-text flex flex-col">
+    <div className="min-h-dvh bg-nyx-background text-nyx-text flex flex-col overflow-x-clip">
       <header className="sticky top-0 z-40 bg-nyx-sidebar/95 backdrop-blur-md border-b border-nyx-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
           <div className="flex items-center gap-4 lg:gap-8">
@@ -164,9 +164,9 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
         <Footer className="mt-12" />
 
         {isSettingsOpen && <SettingsModal onClose={closeSettings} />}
-
-        <MobileNav />
       </main>
+
+      <MobileNav />
     </div>
   );
 }
