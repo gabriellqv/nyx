@@ -132,14 +132,16 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
           </div>
         </div>
 
-        <div className="hidden md:flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-nyx-border/60">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-nyx-text font-sans">
-              {pageTitle(pathname, t)}
-            </h1>
-            <p className="text-xs text-nyx-muted mt-0.5">{t.header.subtitle}</p>
+        {pathname !== routes.overview && (
+          <div className="hidden md:flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-nyx-border/60">
+            <div>
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-nyx-text font-sans">
+                {pageTitle(pathname, t)}
+              </h1>
+              <p className="text-xs text-nyx-muted mt-0.5">{t.header.subtitle}</p>
+            </div>
           </div>
-        </div>
+        )}
 
         <NoticeBanner />
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useI18n } from '../../lib/i18n';
 import { formatTotalsByCurrency } from '../../lib/money';
 import { useAccounts, useTransfers } from '../../lib/queries';
@@ -20,6 +20,7 @@ const DEPOSIT_AMOUNT_INPUT_ID = 'deposit-amount';
 export function OverviewDashboard(): React.JSX.Element {
   const { formatMoney } = useI18n();
   const { isAdmin } = useSession();
+  const [hideBalances, setHideBalances] = useState(false);
   const accountsQuery = useAccounts();
   const transfersQuery = useTransfers();
   const accounts = accountsQuery.data ?? [];
@@ -34,11 +35,16 @@ export function OverviewDashboard(): React.JSX.Element {
         depositInputId={DEPOSIT_AMOUNT_INPUT_ID}
       />
 
-      <MetricsRibbon accounts={accounts} transfers={transfers} />
+      <MetricsRibbon
+        accounts={accounts}
+        hideBalances={hideBalances}
+        onToggleHideBalances={() => setHideBalances(prev => !prev)}
+      />
 
       <AccountsGrid
         accounts={accounts}
         loading={accountsQuery.isPending}
+        hideBalances={hideBalances}
         onReconcile={accountId => void reconciliation.run(accountId)}
       />
 

@@ -77,6 +77,8 @@ export interface TranslationDictionary {
     ledgerEquilibrium: string;
     equilibriumValue: string;
     mathematicalGuarantee: string;
+    hideBalance: string;
+    showBalance: string;
   };
   accounts: {
     registryTitle: string;

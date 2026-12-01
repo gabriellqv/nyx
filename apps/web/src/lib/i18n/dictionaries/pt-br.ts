@@ -79,6 +79,8 @@ export const ptBR: TranslationDictionary = {
     ledgerEquilibrium: 'Balanço Patrimonial',
     equilibriumValue: 'Débitos = Créditos',
     mathematicalGuarantee: 'Equilíbrio em Tempo Real',
+    hideBalance: 'Ocultar saldos',
+    showBalance: 'Exibir saldos',
   },
   accounts: {
     registryTitle: 'Contas Bancárias Cadastradas',

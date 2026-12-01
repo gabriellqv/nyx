@@ -79,6 +79,8 @@ export const en: TranslationDictionary = {
     ledgerEquilibrium: 'Ledger Balance',
     equilibriumValue: 'Debits = Credits',
     mathematicalGuarantee: 'Real-Time Balance',
+    hideBalance: 'Hide balances',
+    showBalance: 'Show balances',
   },
   accounts: {
     registryTitle: 'Registered Bank Accounts',

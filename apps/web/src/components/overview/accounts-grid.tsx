@@ -10,6 +10,7 @@ import { useNotice } from '../shell/notice';
 interface AccountsGridProps {
   accounts: AccountResponse[];
   loading: boolean;
+  hideBalances?: boolean;
   onReconcile: (accountId: string) => void;
 }
 
@@ -43,6 +44,7 @@ function getAccountBadge(
 export function AccountsGrid({
   accounts,
   loading,
+  hideBalances = false,
   onReconcile,
 }: AccountsGridProps): React.JSX.Element {
   const { t } = useI18n();
@@ -221,7 +223,11 @@ export function AccountsGrid({
                       </td>
                       <td className="py-3.5 px-4 font-mono text-nyx-muted">{account.currency}</td>
                       <td className="py-3.5 px-4 text-right font-semibold text-white tabular-nums text-sm">
-                        <MoneyDisplay value={account.balance} currency={account.currency} />
+                        {hideBalances ? (
+                          <span className="tracking-widest text-nyx-muted select-none">••••••</span>
+                        ) : (
+                          <MoneyDisplay value={account.balance} currency={account.currency} />
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         {account.status === 'active' ? (
@@ -283,12 +289,18 @@ export function AccountsGrid({
 
                 {/* Balance Display: Large, Clean, Confident */}
                 <div className="py-1">
-                  <MoneyDisplay
-                    value={account.balance}
-                    currency={account.currency}
-                    className="text-3xl sm:text-[32px] font-semibold text-white"
-                    symbolClassName="text-xl sm:text-2xl text-nyx-muted/80"
-                  />
+                  {hideBalances ? (
+                    <span className="text-3xl sm:text-[32px] font-semibold tracking-widest text-nyx-muted select-none">
+                      ••••••
+                    </span>
+                  ) : (
+                    <MoneyDisplay
+                      value={account.balance}
+                      currency={account.currency}
+                      className="text-3xl sm:text-[32px] font-semibold text-white"
+                      symbolClassName="text-xl sm:text-2xl text-nyx-muted/80"
+                    />
+                  )}
                 </div>
 
                 {/* Footer: Account Number with Copy & Quick Audit Action */}

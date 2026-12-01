@@ -1,53 +1,97 @@
 'use client';
 
 import React from 'react';
-import type { AccountResponse, TransferResponse } from '@nyx/contracts';
-import { ShieldCheckIcon, TransferIcon } from '../icons';
+import Link from 'next/link';
+import type { AccountResponse } from '@nyx/contracts';
+import { EyeIcon, EyeOffIcon, PixIcon, ReceiptIcon, TransferIcon } from '../icons';
 import { useI18n } from '../../lib/i18n';
 import { totalsByCurrency } from '../../lib/money';
 import { MoneyDisplay } from '../money-display';
+import { routes } from './routes';
 
 interface MetricsRibbonProps {
   accounts: AccountResponse[];
-  transfers: TransferResponse[];
+  hideBalances?: boolean;
+  onToggleHideBalances?: () => void;
 }
 
 /**
- * High-level summary figures shown at the top of the desktop overview page.
+ * Clean flat typography balance hero with quick actions for the desktop overview page.
  */
-export function MetricsRibbon({ accounts, transfers }: MetricsRibbonProps): React.JSX.Element {
+export function MetricsRibbon({
+  accounts,
+  hideBalances = false,
+  onToggleHideBalances,
+}: MetricsRibbonProps): React.JSX.Element {
   const { t } = useI18n();
   const totals = totalsByCurrency(accounts);
 
   return (
-    <section className="hidden md:grid grid-cols-2 gap-3.5">
-      <div className="relative overflow-hidden rounded-xl bg-gradient-to-b from-[#16172e]/90 to-[#111222]/90 border border-white/[0.07] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-sm hover:border-emerald-500/30 transition-colors before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-emerald-500/50">
-        <div className="flex items-center justify-between">
+    <section className="hidden md:flex items-end justify-between gap-6 flex-wrap pt-1 pb-5 border-b border-white/[0.07]">
+      <h1 className="sr-only">{t.header.overviewTitle}</h1>
+
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-nyx-muted">{t.metrics.totalLiquidity}</span>
-          <ShieldCheckIcon size={20} className="text-emerald-400 shrink-0" />
+          {onToggleHideBalances && (
+            <button
+              type="button"
+              onClick={onToggleHideBalances}
+              className="p-1 rounded-md text-nyx-muted hover:text-white hover:bg-white/[0.06] transition-colors"
+              aria-label={hideBalances ? t.metrics.showBalance : t.metrics.hideBalance}
+              title={hideBalances ? t.metrics.showBalance : t.metrics.hideBalance}
+            >
+              {hideBalances ? <EyeOffIcon size={15} /> : <EyeIcon size={15} />}
+            </button>
+          )}
         </div>
-        <div className="text-xl sm:text-2xl font-semibold text-white tracking-tight tabular-nums font-sans flex items-baseline flex-wrap gap-x-2 gap-y-1">
-          {totals.length > 0 ? (
+
+        <div className="text-3xl sm:text-4xl font-semibold text-white tracking-tight tabular-nums font-sans flex items-baseline flex-wrap gap-x-3 gap-y-1">
+          {hideBalances ? (
+            <span className="tracking-widest text-nyx-muted select-none">••••••</span>
+          ) : totals.length > 0 ? (
             totals.map(({ currency, total }, idx) => (
               <React.Fragment key={currency}>
-                {idx > 0 && <span className="text-nyx-muted text-sm select-none">·</span>}
-                <MoneyDisplay value={total} currency={currency} />
+                {idx > 0 && <span className="text-nyx-muted text-lg select-none">·</span>}
+                <MoneyDisplay
+                  value={total}
+                  currency={currency}
+                  symbolClassName="text-xl sm:text-2xl text-nyx-muted font-medium"
+                />
               </React.Fragment>
             ))
           ) : (
-            <MoneyDisplay value="0" currency="BRL" />
+            <MoneyDisplay
+              value="0"
+              currency="BRL"
+              symbolClassName="text-xl sm:text-2xl text-nyx-muted font-medium"
+            />
           )}
         </div>
       </div>
 
-      <div className="relative overflow-hidden rounded-xl bg-gradient-to-b from-[#16172e]/90 to-[#111222]/90 border border-white/[0.07] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-sm hover:border-cyan-500/30 transition-colors before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-cyan-500/50">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-nyx-muted">{t.metrics.settledTransfers}</span>
-          <TransferIcon size={20} className="text-cyan-400 shrink-0" />
-        </div>
-        <div className="text-xl sm:text-2xl font-semibold text-white tracking-tight tabular-nums font-sans">
-          {transfers.length}
-        </div>
+      <div className="flex items-center gap-2.5 flex-wrap">
+        <Link
+          href={routes.transfers}
+          className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-nyx-primary hover:bg-nyx-primary-hover text-white text-xs font-semibold shadow-md shadow-nyx-primary/25 border border-nyx-highlight/20 transition active:scale-[0.98]"
+        >
+          <TransferIcon size={15} />
+          <span>{t.mobile.quickActions.transfer}</span>
+        </Link>
+        <Link
+          href={routes.pix}
+          className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] hover:border-nyx-highlight/30 text-nyx-text hover:text-white text-xs font-medium transition active:scale-[0.98]"
+        >
+          <PixIcon size={15} className="text-[#32BCAD]" />
+          <span>{t.nav.pix}</span>
+        </Link>
+        <Link
+          href={routes.statement}
+          className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] hover:border-nyx-highlight/30 text-nyx-text hover:text-white text-xs font-medium transition active:scale-[0.98]"
+        >
+          <ReceiptIcon size={15} />
+          <span>{t.nav.statement}</span>
+        </Link>
       </div>
     </section>
   );
