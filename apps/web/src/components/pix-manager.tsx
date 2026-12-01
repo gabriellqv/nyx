@@ -24,6 +24,7 @@ import { useNotice } from './shell/notice';
 import { newIdempotencyKey, readApiError, type ApiFetch } from '../lib/api';
 import { minorUnitsToDecimalString, parseMajorAmountToMinorUnits } from '../lib/money';
 import { buildPixBrCode, parsePixBrCode } from '../lib/pix-brcode';
+import { AccountSelect } from './account-select';
 
 const PIX_CURRENCY = 'BRL';
 
@@ -354,21 +355,17 @@ export function PixManager({
           >
             {t.pix.originAccountLabel}:
           </label>
-          <select
+          <AccountSelect
             id="pix-acc-select"
             value={selectedAccount?.id ?? ''}
-            onChange={event => {
-              setSelectedAccountId(event.target.value);
+            onChange={accountId => {
+              setSelectedAccountId(accountId);
               setPendingVerification(null);
             }}
-            className="h-8 px-2.5 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text font-mono focus:border-nyx-highlight focus:outline-none"
-          >
-            {pixAccounts.map(account => (
-              <option key={account.id} value={account.id}>
-                {account.accountNumber} ({formatMoney(account.balance, account.currency)})
-              </option>
-            ))}
-          </select>
+            accounts={pixAccounts}
+            size="sm"
+            className="min-w-[240px] sm:min-w-[280px]"
+          />
         </div>
       </div>
 

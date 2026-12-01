@@ -15,6 +15,7 @@ import {
 import { useI18n } from '../lib/i18n';
 import { describeError } from '../lib/api';
 import { useStatement } from '../lib/queries';
+import { AccountSelect } from './account-select';
 
 interface StatementManagerProps {
   accounts: AccountResponse[];
@@ -114,18 +115,14 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
             >
               {t.statement.accountFilterLabel}
             </label>
-            <select
+            <AccountSelect
               id="statement-account"
               value={selectedAccountId}
-              onChange={event => setChosenAccountId(event.target.value)}
-              className="h-8 px-2.5 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text font-mono focus:border-nyx-highlight focus:outline-none"
-            >
-              {accounts.map(account => (
-                <option key={account.id} value={account.id}>
-                  {account.accountNumber} ({account.currency})
-                </option>
-              ))}
-            </select>
+              onChange={setChosenAccountId}
+              accounts={accounts}
+              size="sm"
+              className="min-w-[240px] sm:min-w-[280px]"
+            />
           </div>
         </div>
 

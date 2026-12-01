@@ -729,3 +729,26 @@ export function InfoIcon({ className = '', size = 16, ...props }: IconProps): Re
     </svg>
   );
 }
+
+export function ChevronDownIcon({
+  className = '',
+  size = 16,
+  ...props
+}: IconProps): React.JSX.Element {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      {...props}
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}

@@ -14,6 +14,7 @@ import { useNotice } from './shell/notice';
 import { readApiError, type ApiFetch } from '../lib/api';
 import { parseMajorAmountToMinorUnits } from '../lib/money';
 import { NyxLogo } from './nyx-logo';
+import { AccountSelect } from './account-select';
 import {
   AlertIcon,
   CheckIcon,
@@ -879,21 +880,18 @@ export function CardsManager({
 
             <form onSubmit={handleCreateCard} className="flex flex-col gap-4">
               <div>
-                <label htmlFor="card-linked-account" className="block text-xs text-nyx-muted mb-1">
+                <label
+                  htmlFor="card-linked-account"
+                  className="block text-xs font-medium text-nyx-muted mb-1.5"
+                >
                   {t.cards.selectAccountLabel}
                 </label>
-                <select
+                <AccountSelect
                   id="card-linked-account"
                   value={selectedAccountId}
-                  onChange={event => setSelectedAccountId(event.target.value)}
-                  className="w-full h-9 px-2 rounded bg-nyx-sidebar border border-nyx-border text-xs focus:outline-none focus:border-nyx-highlight font-mono"
-                >
-                  {activeAccounts.map(account => (
-                    <option key={account.id} value={account.id}>
-                      {account.accountNumber} ({account.currency})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedAccountId}
+                  accounts={activeAccounts}
+                />
               </div>
 
               <div>

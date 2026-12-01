@@ -6,6 +6,7 @@ import { describeError, newIdempotencyKey } from '../../lib/api';
 import { parseMajorAmountToMinorUnits } from '../../lib/money';
 import { useAccounts, useCreateTransfer } from '../../lib/queries';
 import { useNotice } from '../shell/notice';
+import { AccountSelect } from '../account-select';
 
 const AMOUNT_PRESETS = ['10.00', '50.00', '100.00', '250.00'];
 
@@ -85,12 +86,9 @@ export function TransferForm(): React.JSX.Element {
     }
   };
 
-  const selectClass =
-    'w-full h-9 px-2.5 rounded bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text focus:outline-none focus:border-nyx-highlight';
-
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-      <div className="p-5 rounded bg-nyx-card border border-nyx-border flex flex-col gap-4">
+      <div className="p-5 rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] flex flex-col gap-4">
         <div>
           <h2 id="transfer-form-title" className="text-base font-semibold text-nyx-text">
             {t.transfers.terminalTitle}
@@ -104,39 +102,33 @@ export function TransferForm(): React.JSX.Element {
           aria-labelledby="transfer-form-title"
         >
           <div>
-            <label htmlFor={sourceSelectId} className="block text-xs text-nyx-muted mb-1">
+            <label
+              htmlFor={sourceSelectId}
+              className="block text-xs font-medium text-nyx-muted mb-1.5"
+            >
               {t.transfers.originLabel}
             </label>
-            <select
+            <AccountSelect
               id={sourceSelectId}
               value={sourceAccountId}
-              onChange={event => setSelectedSourceId(event.target.value)}
-              className={selectClass}
-            >
-              {accounts.map(account => (
-                <option key={account.id} value={account.id}>
-                  {account.accountNumber} ({formatMoney(account.balance, account.currency)})
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedSourceId}
+              accounts={accounts}
+            />
           </div>
 
           <div>
-            <label htmlFor={destinationSelectId} className="block text-xs text-nyx-muted mb-1">
+            <label
+              htmlFor={destinationSelectId}
+              className="block text-xs font-medium text-nyx-muted mb-1.5"
+            >
               {t.transfers.destinationLabel}
             </label>
-            <select
+            <AccountSelect
               id={destinationSelectId}
               value={destinationAccountId}
-              onChange={event => setSelectedDestinationId(event.target.value)}
-              className={selectClass}
-            >
-              {accounts.map(account => (
-                <option key={account.id} value={account.id}>
-                  {account.accountNumber} ({formatMoney(account.balance, account.currency)})
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedDestinationId}
+              accounts={accounts}
+            />
           </div>
 
           <div>

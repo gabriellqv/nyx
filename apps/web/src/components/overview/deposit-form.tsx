@@ -8,6 +8,7 @@ import { parseMajorAmountToMinorUnits } from '../../lib/money';
 import { useDeposit } from '../../lib/queries';
 import { useNotice } from '../shell/notice';
 import { PlusIcon, ShieldCheckIcon } from '../icons';
+import { AccountSelect } from '../account-select';
 
 interface DepositFormProps {
   accounts: AccountResponse[];
@@ -103,18 +104,12 @@ export function DepositForm({ accounts, amountInputId }: DepositFormProps): Reac
           >
             {t.accounts.targetAccountLabel}
           </label>
-          <select
+          <AccountSelect
             id={accountSelectId}
             value={accountId}
-            onChange={event => setSelectedAccountId(event.target.value)}
-            className="w-full h-10 px-3 rounded-xl bg-[#121324] border border-white/[0.08] text-xs text-nyx-text focus:outline-none focus:border-nyx-highlight font-mono transition"
-          >
-            {accounts.map(item => (
-              <option key={item.id} value={item.id}>
-                {item.accountNumber} ({formatMoney(item.balance, item.currency)})
-              </option>
-            ))}
-          </select>
+            onChange={setSelectedAccountId}
+            accounts={accounts}
+          />
         </div>
 
         <div className="lg:col-span-4">
