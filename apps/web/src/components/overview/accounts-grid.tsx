@@ -81,14 +81,9 @@ export function AccountsGrid({
     <section className="flex flex-col gap-3.5" aria-labelledby="accounts-title">
       {/* Section Header with Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <h2 id="accounts-title" className="text-sm font-semibold text-white tracking-tight">
-            {t.accounts.registryTitle}
-          </h2>
-          <span className="px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-[11px] font-mono text-nyx-muted tabular-nums">
-            {t.accounts.registryCount(accounts.length)}
-          </span>
-        </div>
+        <h2 id="accounts-title" className="text-sm font-semibold text-white tracking-tight">
+          {t.accounts.registryTitle}
+        </h2>
 
         <div className="flex items-center gap-2">
           {/* Quick Filter */}

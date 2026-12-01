@@ -85,7 +85,7 @@ export const ptBR: TranslationDictionary = {
   accounts: {
     registryTitle: 'Contas Bancárias Cadastradas',
     registryCount: (count: number) =>
-      `${count} conta${count === 1 ? '' : 's'} disponível${count === 1 ? '' : 'is'}`,
+      `${count} conta${count === 1 ? '' : 's'} ${count === 1 ? 'disponível' : 'disponíveis'}`,
     emptyTitle: 'Nenhuma conta provisionada',
     emptyText: 'Nenhuma conta cadastrada no momento.',
     accountNumber: 'Número da Conta',
