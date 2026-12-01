@@ -299,7 +299,7 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
                   <button
                     type="button"
                     onClick={() => setSelectedEntry(entry)}
-                    className="px-3 py-1.5 rounded-lg bg-nyx-sidebar hover:bg-nyx-border border border-nyx-border text-xs font-medium text-nyx-text transition active:scale-95 flex items-center gap-1.5 shrink-0"
+                    className="text-xs font-medium text-nyx-highlight hover:text-white transition-colors flex items-center gap-1.5 shrink-0"
                   >
                     <ReceiptIcon size={13} />
                     <span>{t.statement.viewReceipt}</span>
