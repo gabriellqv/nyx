@@ -5,6 +5,7 @@ import type { AccountResponse } from '@nyx/contracts';
 import { AuditIcon, CheckIcon, CopyIcon, LedgerIcon, SearchIcon } from '../icons';
 import { useI18n, type TranslationDictionary } from '../../lib/i18n';
 import { MoneyDisplay } from '../money-display';
+import { useNotice } from '../shell/notice';
 
 interface AccountsGridProps {
   accounts: AccountResponse[];
@@ -45,6 +46,7 @@ export function AccountsGrid({
   onReconcile,
 }: AccountsGridProps): React.JSX.Element {
   const { t } = useI18n();
+  const { showNotice } = useNotice();
   const [viewMode, setViewMode] = useState<ViewMode>('cards');
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -52,6 +54,10 @@ export function AccountsGrid({
   const copyToClipboard = (text: string, identifier: string): void => {
     void navigator.clipboard.writeText(text);
     setCopiedId(identifier);
+    showNotice({
+      type: 'ok',
+      message: `${t.accounts.copyAccountNumber}: ${text} (${t.accounts.copied})`,
+    });
     setTimeout(() => {
       setCopiedId(prev => (prev === identifier ? null : prev));
     }, 2000);

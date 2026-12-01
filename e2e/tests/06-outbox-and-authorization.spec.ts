@@ -41,7 +41,7 @@ test.describe('Admin Outbox and Authorization Boundaries', () => {
     await dispatchBtn.click();
 
     // Verify summary or success state
-    const statusBox = page.locator('div[role="status"]');
+    const statusBox = page.locator('div[role="status"]').first();
     await expect(statusBox).toBeVisible({ timeout: 10000 });
     await expect(statusBox).toContainText(/(?:Processed|Processad)/i);
   });

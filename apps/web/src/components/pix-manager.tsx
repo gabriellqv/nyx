@@ -15,12 +15,12 @@ import {
   QrCodeIcon,
   CopyIcon,
   CheckIcon,
-  AlertIcon,
   PlusIcon,
   CloseIcon,
   SearchIcon,
 } from './icons';
 import { useI18n } from '../lib/i18n';
+import { useNotice } from './shell/notice';
 import { newIdempotencyKey, readApiError, type ApiFetch } from '../lib/api';
 import { minorUnitsToDecimalString, parseMajorAmountToMinorUnits } from '../lib/money';
 import { buildPixBrCode, parsePixBrCode } from '../lib/pix-brcode';
@@ -77,7 +77,7 @@ export function PixManager({
   const [pastedPayload, setPastedPayload] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  const [notice, setNotice] = useState<{ type: 'ok' | 'error'; message: string } | null>(null);
+  const { showNotice } = useNotice();
 
   const selectedAccount =
     pixAccounts.find(account => account.id === selectedAccountId) ?? pixAccounts[0];
@@ -104,7 +104,7 @@ export function PixManager({
         if (response.ok) {
           setKeys(await response.json());
         } else {
-          setNotice({
+          showNotice({
             type: 'error',
             message: await readApiError(response, t.notices.genericFailure),
           });
@@ -115,7 +115,7 @@ export function PixManager({
         setLoadingKeys(false);
       }
     },
-    [apiFetch, t.notices.genericFailure],
+    [apiFetch, showNotice, t.notices.genericFailure],
   );
 
   useEffect(() => {
@@ -128,7 +128,6 @@ export function PixManager({
     event.preventDefault();
     if (!selectedAccount) return;
     setRegistering(true);
-    setNotice(null);
 
     try {
       const response = await apiFetch('/pix/keys', {
@@ -154,10 +153,10 @@ export function PixManager({
         });
         setVerificationCode('');
       } else {
-        setNotice({ type: 'ok', message: t.pix.keyRegistered });
+        showNotice({ type: 'ok', message: t.pix.keyRegistered });
       }
     } catch (error) {
-      setNotice({ type: 'error', message: (error as Error).message });
+      showNotice({ type: 'error', message: (error as Error).message });
     } finally {
       setRegistering(false);
     }
@@ -167,7 +166,6 @@ export function PixManager({
     event.preventDefault();
     if (!pendingVerification || !selectedAccount) return;
     setVerifying(true);
-    setNotice(null);
     try {
       const response = await apiFetch(`/pix/keys/${pendingVerification.keyId}/verify`, {
         method: 'POST',
@@ -180,16 +178,15 @@ export function PixManager({
       setPendingVerification(null);
       setVerificationCode('');
       await loadKeys(selectedAccount.id);
-      setNotice({ type: 'ok', message: t.pix.keyVerified });
+      showNotice({ type: 'ok', message: t.pix.keyVerified });
     } catch (error) {
-      setNotice({ type: 'error', message: (error as Error).message });
+      showNotice({ type: 'error', message: (error as Error).message });
     } finally {
       setVerifying(false);
     }
   };
 
   const handleDeleteKey = async (keyId: string): Promise<void> => {
-    setNotice(null);
     try {
       const response = await apiFetch(`/pix/keys/${keyId}`, { method: 'DELETE' });
       if (!response.ok) {
@@ -199,9 +196,9 @@ export function PixManager({
       if (pendingVerification?.keyId === keyId) {
         setPendingVerification(null);
       }
-      setNotice({ type: 'ok', message: t.pix.keyRemoved });
+      showNotice({ type: 'ok', message: t.pix.keyRemoved });
     } catch (error) {
-      setNotice({ type: 'error', message: (error as Error).message });
+      showNotice({ type: 'error', message: (error as Error).message });
     }
   };
 
@@ -209,7 +206,6 @@ export function PixManager({
     const trimmed = key.trim();
     if (!trimmed) return;
     setSearchingRecipient(true);
-    setNotice(null);
     setRecipient(null);
 
     try {
@@ -223,7 +219,7 @@ export function PixManager({
       }
       setRecipient(await response.json());
     } catch (error) {
-      setNotice({ type: 'error', message: (error as Error).message });
+      showNotice({ type: 'error', message: (error as Error).message });
     } finally {
       setSearchingRecipient(false);
     }
@@ -235,12 +231,11 @@ export function PixManager({
 
     const amountMinor = parseMajorAmountToMinorUnits(transferAmount, PIX_CURRENCY);
     if (!amountMinor) {
-      setNotice({ type: 'error', message: t.notices.invalidAmount });
+      showNotice({ type: 'error', message: t.notices.invalidAmount });
       return;
     }
 
     setSending(true);
-    setNotice(null);
     try {
       const response = await apiFetch('/pix/transfers', {
         method: 'POST',
@@ -257,7 +252,7 @@ export function PixManager({
         throw new Error(await readApiError(response, t.pix.settlementErrorFallback));
       }
 
-      setNotice({
+      showNotice({
         type: 'ok',
         message: `${t.pix.successNotice} (${formatMoney(amountMinor, PIX_CURRENCY)} ${t.statement.toPrefix}${recipient.recipientName})`,
       });
@@ -268,7 +263,7 @@ export function PixManager({
       setTransferNonce(nonce => nonce + 1);
       onTransferSuccess?.();
     } catch (error) {
-      setNotice({ type: 'error', message: (error as Error).message });
+      showNotice({ type: 'error', message: (error as Error).message });
     } finally {
       setSending(false);
     }
@@ -278,7 +273,7 @@ export function PixManager({
     event.preventDefault();
     const key = keys.find(item => item.status === 'active');
     if (!key) {
-      setNotice({ type: 'error', message: t.pix.noKeys });
+      showNotice({ type: 'error', message: t.pix.noKeys });
       return;
     }
 
@@ -286,13 +281,12 @@ export function PixManager({
     if (qrAmount.trim()) {
       const minorUnits = parseMajorAmountToMinorUnits(qrAmount, PIX_CURRENCY);
       if (!minorUnits) {
-        setNotice({ type: 'error', message: t.notices.invalidAmount });
+        showNotice({ type: 'error', message: t.notices.invalidAmount });
         return;
       }
       amount = minorUnitsToDecimalString(minorUnits);
     }
 
-    setNotice(null);
     setGeneratedPayload(
       buildPixBrCode({
         key: key.keyValue,
@@ -309,16 +303,17 @@ export function PixManager({
       setSearchKeyInput(decoded.key);
       setTransferAmount(decoded.amount ?? '');
       setActiveTab('transfer');
-      setNotice({ type: 'ok', message: t.pix.decodeNotice });
+      showNotice({ type: 'ok', message: t.pix.decodeNotice });
       void resolveRecipient(decoded.key);
     } catch {
-      setNotice({ type: 'error', message: t.pix.invalidBrCode });
+      showNotice({ type: 'error', message: t.pix.invalidBrCode });
     }
   };
 
   const copyToClipboard = (text: string, id: string): void => {
     void navigator.clipboard.writeText(text);
     setCopiedKey(id);
+    showNotice({ type: 'ok', message: t.pix.copied });
     setTimeout(() => setCopiedKey(null), 2500);
   };
 
@@ -340,30 +335,6 @@ export function PixManager({
 
   return (
     <div className="flex flex-col gap-6">
-      {notice && (
-        <div
-          role={notice.type === 'error' ? 'alert' : 'status'}
-          className={`p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3 animate-in fade-in ${
-            notice.type === 'ok'
-              ? 'bg-[#142328] border-[#224840] text-[#4ade80]'
-              : 'bg-[#2d1622] border-[#5e223f] text-[#f87171]'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {notice.type === 'ok' ? <CheckIcon size={16} /> : <AlertIcon size={16} />}
-            <span>{notice.message}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            className="text-nyx-muted hover:text-nyx-text"
-            aria-label={t.settings.close}
-          >
-            <CloseIcon size={14} />
-          </button>
-        </div>
-      )}
-
       {/* Account Selector & Navigation Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-nyx-card border border-nyx-border">
         <div className="flex items-center gap-3">

@@ -10,6 +10,7 @@ import type {
   MerchantCategory,
 } from '@nyx/contracts';
 import { useI18n } from '../lib/i18n';
+import { useNotice } from './shell/notice';
 import { readApiError, type ApiFetch } from '../lib/api';
 import { parseMajorAmountToMinorUnits } from '../lib/money';
 import { NyxLogo } from './nyx-logo';
@@ -74,12 +75,13 @@ export function CardsManager({
   const [issuedCredentials, setIssuedCredentials] = useState<Record<string, IssuedCredentials>>({});
   const [showSensitiveData, setShowSensitiveData] = useState(false);
   const [isCardFlipped, setIsCardFlipped] = useState(false);
+  const { showNotice } = useNotice();
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [notice, setNotice] = useState<{ type: 'ok' | 'error'; message: string } | null>(null);
 
   const [isNewCardModalOpen, setIsNewCardModalOpen] = useState(false);
   const [isAdjustLimitModalOpen, setIsAdjustLimitModalOpen] = useState(false);
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [selectedAccountId, setSelectedAccountId] = useState('');
   const [newCardType, setNewCardType] = useState<'virtual' | 'physical'>('virtual');
   const [newCardLimit, setNewCardLimit] = useState('1000');
@@ -103,7 +105,7 @@ export function CardsManager({
     try {
       const response = await apiFetch('/cards');
       if (!response.ok) {
-        setNotice({ type: 'error', message: t.cards.loadFailed });
+        showNotice({ type: 'error', message: t.cards.loadFailed });
         return;
       }
       const data: CardResponse[] = await response.json();
@@ -112,7 +114,7 @@ export function CardsManager({
         data.some(card => card.id === current) ? current : (data[0]?.id ?? ''),
       );
     } catch {
-      setNotice({ type: 'error', message: t.cards.loadFailed });
+      showNotice({ type: 'error', message: t.cards.loadFailed });
     } finally {
       setLoadingCards(false);
     }
@@ -190,10 +192,8 @@ export function CardsManager({
 
   const updateStatus = async (status: CardStatus): Promise<void> => {
     if (!activeCard) return;
-    if (status === 'cancelled' && !window.confirm(t.cards.cancelCardConfirm)) return;
 
     setIsSubmitting(true);
-    setNotice(null);
     try {
       const response = await apiFetch(`/cards/${activeCard.id}/status`, {
         method: 'PATCH',
@@ -204,11 +204,12 @@ export function CardsManager({
         throw new Error(await readApiError(response, t.notices.genericFailure));
       }
       replaceCard(await response.json());
-      setNotice({ type: 'ok', message: t.cards.statusUpdated });
+      showNotice({ type: 'ok', message: t.cards.statusUpdated });
     } catch (error) {
-      setNotice({ type: 'error', message: t.cards.actionFailed((error as Error).message) });
+      showNotice({ type: 'error', message: t.cards.actionFailed((error as Error).message) });
     } finally {
       setIsSubmitting(false);
+      setIsCancelModalOpen(false);
     }
   };
 
@@ -223,12 +224,11 @@ export function CardsManager({
     if (!activeCard) return;
     const dailyLimitMinor = parseMajorAmountToMinorUnits(adjustedLimitInput, currency);
     if (!dailyLimitMinor) {
-      setNotice({ type: 'error', message: t.notices.invalidAmount });
+      showNotice({ type: 'error', message: t.notices.invalidAmount });
       return;
     }
 
     setIsSubmitting(true);
-    setNotice(null);
     try {
       const response = await apiFetch(`/cards/${activeCard.id}/limit`, {
         method: 'PATCH',
@@ -240,9 +240,9 @@ export function CardsManager({
       }
       replaceCard(await response.json());
       setIsAdjustLimitModalOpen(false);
-      setNotice({ type: 'ok', message: t.cards.limitUpdated });
+      showNotice({ type: 'ok', message: t.cards.limitUpdated });
     } catch (error) {
-      setNotice({ type: 'error', message: t.cards.actionFailed((error as Error).message) });
+      showNotice({ type: 'error', message: t.cards.actionFailed((error as Error).message) });
     } finally {
       setIsSubmitting(false);
     }
@@ -254,12 +254,11 @@ export function CardsManager({
     if (!account) return;
     const dailyLimitMinor = parseMajorAmountToMinorUnits(newCardLimit, account.currency);
     if (!dailyLimitMinor) {
-      setNotice({ type: 'error', message: t.notices.invalidAmount });
+      showNotice({ type: 'error', message: t.notices.invalidAmount });
       return;
     }
 
     setIsSubmitting(true);
-    setNotice(null);
     try {
       const response = await apiFetch('/cards', {
         method: 'POST',
@@ -284,12 +283,12 @@ export function CardsManager({
       setIsCardFlipped(false);
       setIsNewCardModalOpen(false);
       setNewCardHolder('');
-      setNotice({
+      showNotice({
         type: 'ok',
         message: `${t.cards.cardIssued} ${t.cards.issuedCredentialsNotice}`,
       });
     } catch (error) {
-      setNotice({ type: 'error', message: t.cards.actionFailed((error as Error).message) });
+      showNotice({ type: 'error', message: t.cards.actionFailed((error as Error).message) });
     } finally {
       setIsSubmitting(false);
     }
@@ -299,6 +298,7 @@ export function CardsManager({
     if (!credentials) return;
     void navigator.clipboard.writeText(credentials.cardNumber);
     setCopyFeedback(t.cards.copyFeedback);
+    showNotice({ type: 'ok', message: t.cards.copyFeedback });
     setTimeout(() => setCopyFeedback(null), 2500);
   };
 
@@ -336,30 +336,6 @@ export function CardsManager({
           <span>{t.cards.newCardButton}</span>
         </button>
       </div>
-
-      {notice && (
-        <div
-          role={notice.type === 'error' ? 'alert' : 'status'}
-          className={`p-3 rounded-lg border text-xs flex items-center justify-between gap-3 ${
-            notice.type === 'ok'
-              ? 'bg-[#142328] border-[#224840] text-[#4ade80]'
-              : 'bg-[#2d1622] border-[#5e223f] text-[#f87171]'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {notice.type === 'ok' ? <CheckIcon size={15} /> : <AlertIcon size={15} />}
-            <span>{notice.message}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            className="hover:opacity-75"
-            aria-label={t.settings.close}
-          >
-            <CloseIcon size={14} />
-          </button>
-        </div>
-      )}
 
       {loadingCards && cards.length === 0 ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-pulse">
@@ -699,7 +675,7 @@ export function CardsManager({
             {activeCard.status !== 'cancelled' && (
               <button
                 type="button"
-                onClick={() => void updateStatus('cancelled')}
+                onClick={() => setIsCancelModalOpen(true)}
                 disabled={isSubmitting}
                 className="self-center text-[11px] text-rose-400 hover:underline disabled:opacity-50"
               >
@@ -1061,6 +1037,42 @@ export function CardsManager({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel Card Confirmation Modal */}
+      {isCancelModalOpen && activeCard && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in"
+        >
+          <div className="w-full max-w-md p-6 rounded-2xl bg-nyx-card border border-rose-500/30 shadow-2xl flex flex-col gap-4">
+            <div className="flex items-center gap-3 text-rose-400">
+              <div className="w-9 h-9 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center">
+                <AlertIcon size={18} />
+              </div>
+              <h3 className="text-sm font-semibold text-white">{t.cards.cancelCard}</h3>
+            </div>
+            <p className="text-xs text-nyx-muted leading-relaxed">{t.cards.cancelCardConfirm}</p>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/[0.06]">
+              <button
+                type="button"
+                onClick={() => setIsCancelModalOpen(false)}
+                className="px-3.5 py-1.5 rounded-lg text-xs border border-white/[0.08] text-nyx-muted hover:text-white transition"
+              >
+                {t.cards.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => void updateStatus('cancelled')}
+                disabled={isSubmitting}
+                className="px-4 py-1.5 rounded-lg text-xs font-medium bg-rose-600 hover:bg-rose-500 text-white transition active:scale-95 disabled:opacity-50"
+              >
+                {t.cards.cancelCard}
+              </button>
+            </div>
           </div>
         </div>
       )}
