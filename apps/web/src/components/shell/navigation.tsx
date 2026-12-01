@@ -132,7 +132,7 @@ export function MobileNav(): React.JSX.Element {
   return (
     <nav
       aria-label={t.nav.mobileLabel}
-      className="md:hidden fixed bottom-0 inset-x-0 w-full z-40 bg-[#0d0e1b]/95 backdrop-blur-2xl border-t border-white/[0.08] rounded-t-3xl shadow-[0_-12px_40px_rgba(0,0,0,0.7)] pt-2 pb-5 px-3 flex flex-col items-center"
+      className="md:hidden fixed bottom-0 inset-x-0 w-full z-40 bg-[#0d0e1b]/95 backdrop-blur-2xl border-t border-white/[0.08] rounded-t-3xl shadow-[0_-12px_40px_rgba(0,0,0,0.7)] pt-2 pb-3 px-3 flex flex-col items-center"
     >
       <div className="grid grid-cols-5 items-end max-w-lg w-full">
         <MobileNavLink
@@ -195,8 +195,6 @@ export function MobileNav(): React.JSX.Element {
           active={isActiveRoute(pathname, routes.statement)}
         />
       </div>
-
-      <div className="w-32 h-1 bg-white/20 rounded-full mx-auto mt-2.5" aria-hidden="true" />
     </nav>
   );
 }
