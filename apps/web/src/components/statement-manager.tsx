@@ -138,8 +138,8 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-nyx-border/60">
-          <div className="relative">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3 border-t border-nyx-border/60">
+          <div className="relative flex-1 max-w-sm">
             <SearchIcon size={14} className="absolute left-3 top-2.5 text-nyx-muted" />
             <label htmlFor="statement-search" className="sr-only">
               {t.statement.searchPlaceholder}
@@ -154,59 +154,61 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
             />
           </div>
 
-          <div
-            className="flex items-center gap-1.5 overflow-x-auto"
-            role="group"
-            aria-label={t.statement.periodFilterLabel}
-          >
-            <span className="text-xs text-nyx-muted font-mono shrink-0 mr-1">
-              {t.statement.periodFilterLabel}
-            </span>
-            {periods.map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={periodFilter === value}
-                onClick={() => setPeriodFilter(value)}
-                className={filterButton(periodFilter === value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div
+              className="flex items-center gap-1.5"
+              role="group"
+              aria-label={t.statement.periodFilterLabel}
+            >
+              <span className="text-xs text-nyx-muted font-mono shrink-0 mr-1">
+                {t.statement.periodFilterLabel}
+              </span>
+              {periods.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={periodFilter === value}
+                  onClick={() => setPeriodFilter(value)}
+                  className={filterButton(periodFilter === value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
 
-          <div
-            className="flex items-center gap-1.5 justify-start md:justify-end"
-            role="group"
-            aria-label={t.statement.flowFilterLabel}
-          >
-            <span className="text-xs text-nyx-muted font-mono shrink-0 mr-1">
-              {t.statement.flowFilterLabel}
-            </span>
-            <button
-              type="button"
-              aria-pressed={flowFilter === 'all'}
-              onClick={() => setFlowFilter('all')}
-              className={filterButton(flowFilter === 'all')}
+            <div
+              className="flex items-center gap-1.5"
+              role="group"
+              aria-label={t.statement.flowFilterLabel}
             >
-              {t.statement.allTypes}
-            </button>
-            <button
-              type="button"
-              aria-pressed={flowFilter === 'inflow'}
-              onClick={() => setFlowFilter('inflow')}
-              className={filterButton(flowFilter === 'inflow', 'in')}
-            >
-              {t.statement.inflow}
-            </button>
-            <button
-              type="button"
-              aria-pressed={flowFilter === 'outflow'}
-              onClick={() => setFlowFilter('outflow')}
-              className={filterButton(flowFilter === 'outflow', 'out')}
-            >
-              {t.statement.outflow}
-            </button>
+              <span className="text-xs text-nyx-muted font-mono shrink-0 mr-1">
+                {t.statement.flowFilterLabel}
+              </span>
+              <button
+                type="button"
+                aria-pressed={flowFilter === 'all'}
+                onClick={() => setFlowFilter('all')}
+                className={filterButton(flowFilter === 'all')}
+              >
+                {t.statement.allTypes}
+              </button>
+              <button
+                type="button"
+                aria-pressed={flowFilter === 'inflow'}
+                onClick={() => setFlowFilter('inflow')}
+                className={filterButton(flowFilter === 'inflow', 'in')}
+              >
+                {t.statement.inflow}
+              </button>
+              <button
+                type="button"
+                aria-pressed={flowFilter === 'outflow'}
+                onClick={() => setFlowFilter('outflow')}
+                className={filterButton(flowFilter === 'outflow', 'out')}
+              >
+                {t.statement.outflow}
+              </button>
+            </div>
           </div>
         </div>
       </div>
