@@ -43,7 +43,6 @@ export function MobileHero({
         <div className="text-3xl font-bold text-nyx-text tracking-tight tabular-nums mt-1 font-sans">
           {totalBalanceLabel}
         </div>
-        <div className="mt-2 text-[11px] text-nyx-muted">{t.metrics.auditedInCents}</div>
       </div>
 
       <div className="grid grid-cols-4 gap-2 pt-3 border-t border-nyx-border/60">
