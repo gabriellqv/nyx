@@ -76,7 +76,7 @@ export function DepositForm({ accounts, amountInputId }: DepositFormProps): Reac
   const currencySymbol = currency === 'USD' ? '$' : 'R$';
 
   return (
-    <section className="relative overflow-hidden rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] p-5 sm:p-6 shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-gradient-to-r before:from-[#7963b5]/60 before:via-nyx-highlight/30 before:to-transparent">
+    <section className="relative overflow-hidden rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] p-5 sm:p-6 shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-[#7963b5]/50">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-[#7963b5]/15 border border-[#7963b5]/30 flex items-center justify-center text-nyx-highlight shrink-0">

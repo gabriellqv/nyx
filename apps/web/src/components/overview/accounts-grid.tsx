@@ -22,20 +22,20 @@ function getAccountBadge(
     return {
       label: t.accounts.categoryChecking,
       color: 'text-indigo-300 bg-indigo-500/10 border-indigo-500/20',
-      borderAccent: 'before:from-indigo-500/40 before:to-indigo-500/0',
+      borderAccent: 'before:bg-indigo-500/50',
     };
   }
   if (type === 'savings') {
     return {
       label: t.accounts.categorySavings,
       color: 'text-cyan-300 bg-cyan-500/10 border-cyan-500/20',
-      borderAccent: 'before:from-cyan-500/40 before:to-cyan-500/0',
+      borderAccent: 'before:bg-cyan-500/50',
     };
   }
   return {
     label: t.accounts.categorySettlement,
     color: 'text-purple-300 bg-purple-500/10 border-purple-500/20',
-    borderAccent: 'before:from-purple-500/40 before:to-purple-500/0',
+    borderAccent: 'before:bg-purple-500/50',
   };
 }
 
@@ -261,7 +261,7 @@ export function AccountsGrid({
               <article
                 key={account.id}
                 data-testid="account-card"
-                className={`relative overflow-hidden rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] hover:border-nyx-highlight/40 hover:shadow-xl hover:shadow-black/30 transition-all duration-200 p-5 flex flex-col justify-between gap-5 group before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-gradient-to-r ${badge.borderAccent}`}
+                className={`relative overflow-hidden rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] hover:border-nyx-highlight/40 hover:shadow-xl hover:shadow-black/30 transition-all duration-200 p-5 flex flex-col justify-between gap-5 group before:absolute before:inset-x-0 before:top-0 before:h-[2px] ${badge.borderAccent}`}
               >
                 {/* Header: Type Pill & Currency / Status */}
                 <div className="flex items-center justify-between gap-2">
