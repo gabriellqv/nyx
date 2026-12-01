@@ -10,6 +10,7 @@ import { AccountsGrid } from './accounts-grid';
 import { DepositForm } from './deposit-form';
 import { MobileHero } from './mobile-hero';
 import { RecentTransfers } from './recent-transfers';
+import { MetricsRibbon } from '../shell/metrics-ribbon';
 
 const DEPOSIT_AMOUNT_INPUT_ID = 'deposit-amount';
 
@@ -32,6 +33,8 @@ export function OverviewDashboard(): React.JSX.Element {
         isAdmin={isAdmin}
         depositInputId={DEPOSIT_AMOUNT_INPUT_ID}
       />
+
+      <MetricsRibbon accounts={accounts} transfers={transfers} />
 
       <AccountsGrid
         accounts={accounts}

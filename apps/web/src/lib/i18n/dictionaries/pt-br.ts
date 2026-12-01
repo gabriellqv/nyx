@@ -70,7 +70,7 @@ export const ptBR: TranslationDictionary = {
     refreshTitle: 'Atualizar saldos e lançamentos',
   },
   metrics: {
-    totalLiquidity: 'Saldo Total em Custódia',
+    totalLiquidity: 'Saldo Total',
     auditedInCents: 'Contabilizado em Centavos',
     activeAccounts: 'Contas Bancárias Ativas',
     operatingSettlement: 'Corrente e Liquidação',

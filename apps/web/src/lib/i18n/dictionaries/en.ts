@@ -70,7 +70,7 @@ export const en: TranslationDictionary = {
     refreshTitle: 'Refresh balances and activity',
   },
   metrics: {
-    totalLiquidity: 'Total Custody Liquidity',
+    totalLiquidity: 'Total Balance',
     auditedInCents: 'Accounted in Cents',
     activeAccounts: 'Active Bank Accounts',
     operatingSettlement: 'Checking & Settlement',

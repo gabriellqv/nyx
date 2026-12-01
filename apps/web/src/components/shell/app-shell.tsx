@@ -11,14 +11,13 @@ import { ApiError } from '../../lib/api';
 import { useSession } from '../../lib/session/session-provider';
 import { useAccounts, useTransfers } from '../../lib/queries';
 import { DesktopNav, MobileNav } from './navigation';
-import { MetricsRibbon } from './metrics-ribbon';
 import { NoticeBanner } from './notice';
 import { SettingsModal } from './settings-modal';
 import { pageTitle, routes } from './routes';
 
 /**
  * Layout of every signed-in page: header with navigation, page heading, feedback banner, the
- * desktop metrics ribbon, the page itself, footer, settings dialog, and mobile bottom navigation.
+ * page itself, footer, settings dialog, and mobile bottom navigation.
  */
 export function AppShell({ children }: { children: React.ReactNode }): React.JSX.Element {
   const { t } = useI18n();
@@ -157,8 +156,6 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
             </span>
           </div>
         )}
-
-        <MetricsRibbon accounts={accountsQuery.data ?? []} transfers={transfersQuery.data ?? []} />
 
         {children}
 
