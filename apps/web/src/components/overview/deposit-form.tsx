@@ -7,7 +7,7 @@ import { describeError, newIdempotencyKey } from '../../lib/api';
 import { parseMajorAmountToMinorUnits } from '../../lib/money';
 import { useDeposit } from '../../lib/queries';
 import { useNotice } from '../shell/notice';
-import { PlusIcon, ShieldCheckIcon } from '../icons';
+import { ChevronDownIcon, ChevronUpIcon, PlusIcon, ShieldCheckIcon } from '../icons';
 import { AccountSelect } from '../account-select';
 
 interface DepositFormProps {
@@ -131,8 +131,38 @@ export function DepositForm({ accounts, amountInputId }: DepositFormProps): Reac
               placeholder="0,00"
               value={amount}
               onChange={event => setAmount(event.target.value)}
-              className="w-full h-10 pl-9 pr-3 rounded-xl bg-[#121324] border border-white/[0.08] text-xs text-white tabular-nums font-sans focus:outline-none focus:border-nyx-highlight transition"
+              className="w-full h-10 pl-9 pr-8 rounded-xl bg-[#121324] border border-white/[0.08] text-xs text-white tabular-nums font-sans focus:outline-none focus:border-nyx-highlight transition"
             />
+            <div className="absolute right-1 top-1/2 -translate-y-1/2 flex flex-col -space-y-0.5">
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => {
+                  const current = parseFloat(amount || '0');
+                  setAmount((current + 100).toFixed(2));
+                }}
+                className="p-1 hover:text-white text-nyx-muted hover:bg-white/[0.06] rounded transition active:scale-95"
+                title="Aumentar valor"
+                aria-label="Aumentar valor"
+              >
+                <ChevronUpIcon size={12} />
+              </button>
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => {
+                  const current = parseFloat(amount || '0');
+                  if (current > 0) {
+                    setAmount(Math.max(0, current - 100).toFixed(2));
+                  }
+                }}
+                className="p-1 hover:text-white text-nyx-muted hover:bg-white/[0.06] rounded transition active:scale-95"
+                title="Diminuir valor"
+                aria-label="Diminuir valor"
+              >
+                <ChevronDownIcon size={12} />
+              </button>
+            </div>
           </div>
         </div>
 

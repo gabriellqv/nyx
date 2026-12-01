@@ -7,6 +7,7 @@ import { parseMajorAmountToMinorUnits } from '../../lib/money';
 import { useAccounts, useCreateTransfer } from '../../lib/queries';
 import { useNotice } from '../shell/notice';
 import { AccountSelect } from '../account-select';
+import { ChevronDownIcon, ChevronUpIcon } from '../icons';
 
 const AMOUNT_PRESETS = ['10.00', '50.00', '100.00', '250.00'];
 
@@ -132,25 +133,64 @@ export function TransferForm(): React.JSX.Element {
           </div>
 
           <div>
-            <label htmlFor={amountInputId} className="block text-xs text-nyx-muted mb-1">
-              {t.transfers.amountLabel}
-            </label>
-            <input
-              id={amountInputId}
-              type="number"
-              step="0.01"
-              min="0.01"
-              value={amount}
-              onChange={event => setAmount(event.target.value)}
-              className="w-full h-9 px-2.5 rounded bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text tabular-nums focus:outline-none focus:border-nyx-highlight"
-            />
-            <div className="flex gap-2 mt-2">
+            <div className="flex items-center justify-between mb-1.5">
+              <label htmlFor={amountInputId} className="block text-xs font-medium text-nyx-muted">
+                {t.transfers.amountLabel}
+              </label>
+              <span className="text-[11px] text-nyx-muted font-mono">{currency}</span>
+            </div>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-sans font-medium text-nyx-muted select-none">
+                {currency === 'BRL' ? 'R$' : '$'}
+              </span>
+              <input
+                id={amountInputId}
+                type="number"
+                step="0.01"
+                min="0.01"
+                placeholder="0,00"
+                value={amount}
+                onChange={event => setAmount(event.target.value)}
+                className="w-full h-10 pl-9 pr-8 rounded-xl bg-[#121324] border border-white/[0.08] text-xs text-white tabular-nums font-sans focus:outline-none focus:border-nyx-highlight transition"
+              />
+              <div className="absolute right-1 top-1/2 -translate-y-1/2 flex flex-col -space-y-0.5">
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => {
+                    const current = parseFloat(amount || '0');
+                    setAmount((current + 10).toFixed(2));
+                  }}
+                  className="p-1 hover:text-white text-nyx-muted hover:bg-white/[0.06] rounded transition active:scale-95"
+                  title="Aumentar valor"
+                  aria-label="Aumentar valor"
+                >
+                  <ChevronUpIcon size={12} />
+                </button>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => {
+                    const current = parseFloat(amount || '0');
+                    if (current > 0) {
+                      setAmount(Math.max(0, current - 10).toFixed(2));
+                    }
+                  }}
+                  className="p-1 hover:text-white text-nyx-muted hover:bg-white/[0.06] rounded transition active:scale-95"
+                  title="Diminuir valor"
+                  aria-label="Diminuir valor"
+                >
+                  <ChevronDownIcon size={12} />
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 mt-2.5">
               {AMOUNT_PRESETS.map(preset => (
                 <button
                   key={preset}
                   type="button"
                   onClick={() => setAmount(preset)}
-                  className="px-2 py-1 rounded bg-nyx-sidebar border border-nyx-border text-[11px] text-nyx-muted hover:text-nyx-text transition"
+                  className="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] hover:border-nyx-highlight/30 text-xs font-sans tabular-nums text-nyx-text transition active:scale-95"
                 >
                   {formatMoney(parseMajorAmountToMinorUnits(preset, currency) ?? '0', currency)}
                 </button>
@@ -159,7 +199,10 @@ export function TransferForm(): React.JSX.Element {
           </div>
 
           <div>
-            <label htmlFor={descriptionInputId} className="block text-xs text-nyx-muted mb-1">
+            <label
+              htmlFor={descriptionInputId}
+              className="block text-xs font-medium text-nyx-muted mb-1.5"
+            >
               {t.transfers.descriptionLabel}
             </label>
             <input
@@ -168,7 +211,7 @@ export function TransferForm(): React.JSX.Element {
               maxLength={255}
               value={description}
               onChange={event => setDescription(event.target.value)}
-              className="w-full h-9 px-2.5 rounded bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text focus:outline-none focus:border-nyx-highlight"
+              className="w-full h-10 px-3 rounded-xl bg-[#121324] border border-white/[0.08] text-xs text-white focus:outline-none focus:border-nyx-highlight transition"
             />
           </div>
 
