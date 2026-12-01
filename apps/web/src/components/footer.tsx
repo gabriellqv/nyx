@@ -30,11 +30,6 @@ export function Footer({ className = '' }: FooterProps): React.JSX.Element {
         </div>
 
         <div className="flex items-center gap-4 text-xs">
-          <div className="hidden sm:flex items-center gap-1.5 text-nyx-muted font-mono text-[11px]">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            <span>{t.metrics.equilibriumValue}</span>
-          </div>
-
           <a
             href={docsUrl}
             target="_blank"
