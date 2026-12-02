@@ -23,10 +23,12 @@ export function Footer({ className = '' }: FooterProps): React.JSX.Element {
     <footer
       className={`mt-auto pt-6 pb-6 border-t border-white/[0.06] text-xs text-nyx-muted ${className}`}
     >
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 text-center sm:text-left">
+        <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-3">
           <NyxLogo height={18} variant="wordmark" />
-          <span className="text-[11px] text-nyx-muted/70">{t.footer.copyright}</span>
+          <span className="text-[11px] text-nyx-muted/70 leading-relaxed">
+            {t.footer.copyright}
+          </span>
         </div>
 
         <div className="flex items-center gap-4 text-xs">
