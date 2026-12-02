@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { useI18n } from '../../lib/i18n';
 import { formatTotalsByCurrency } from '../../lib/money';
+import { usePrivacy } from '../../lib/privacy';
 import { useAccounts } from '../../lib/queries';
 import { useSession } from '../../lib/session/session-provider';
 import { CreditCardSection } from './credit-card-section';
@@ -20,7 +21,7 @@ const DEPOSIT_AMOUNT_INPUT_ID = 'deposit-amount';
 export function OverviewDashboard(): React.JSX.Element {
   const { formatMoney } = useI18n();
   const { isAdmin } = useSession();
-  const [hideBalances, setHideBalances] = useState(false);
+  const { hideSensitiveData } = usePrivacy();
   const accountsQuery = useAccounts();
   const accounts = accountsQuery.data ?? [];
 
@@ -28,24 +29,21 @@ export function OverviewDashboard(): React.JSX.Element {
     <div className="flex flex-col gap-6">
       <MobileHero
         totalBalanceLabel={formatTotalsByCurrency(accounts, formatMoney)}
+        hideBalances={hideSensitiveData}
         isAdmin={isAdmin}
         depositInputId={DEPOSIT_AMOUNT_INPUT_ID}
       />
 
-      <MetricsRibbon
-        accounts={accounts}
-        hideBalances={hideBalances}
-        onToggleHideBalances={() => setHideBalances(prev => !prev)}
-      />
+      <MetricsRibbon accounts={accounts} hideBalances={hideSensitiveData} />
 
-      <CreditCardSection hideBalances={hideBalances} />
+      <CreditCardSection hideBalances={hideSensitiveData} />
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
         <div className="md:col-span-7 lg:col-span-8">
-          <CreditLimitCard hideBalances={hideBalances} />
+          <CreditLimitCard hideBalances={hideSensitiveData} />
         </div>
         <div className="md:col-span-5 lg:col-span-4">
-          <CreditScoreCard hideBalances={hideBalances} />
+          <CreditScoreCard hideBalances={hideSensitiveData} />
         </div>
       </div>
 

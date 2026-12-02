@@ -68,6 +68,8 @@ export const en: TranslationDictionary = {
     outboxTitle: 'Event Logs & Webhook Notifications',
     subtitle: 'Instant funds movement with verified ledger integrity',
     refreshTitle: 'Refresh balances and activity',
+    hideSensitiveData: 'Hide sensitive data',
+    showSensitiveData: 'Show sensitive data',
   },
   metrics: {
     totalLiquidity: 'Total Balance',

@@ -68,6 +68,8 @@ export const ptBR: TranslationDictionary = {
     outboxTitle: 'Registro de Notificações e Webhooks',
     subtitle: 'Movimentação financeira instantânea com liquidação contábil garantida',
     refreshTitle: 'Atualizar saldos e lançamentos',
+    hideSensitiveData: 'Ocultar dados sensíveis',
+    showSensitiveData: 'Exibir dados sensíveis',
   },
   metrics: {
     totalLiquidity: 'Saldo Total',

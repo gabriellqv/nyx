@@ -8,6 +8,7 @@ import { routes } from '../shell/routes';
 
 interface MobileHeroProps {
   totalBalanceLabel: string;
+  hideBalances?: boolean;
   isAdmin: boolean;
   /** Id of the deposit amount input, focused by the admin "Deposit" quick action. */
   depositInputId: string;
@@ -25,6 +26,7 @@ const tileLabelClass =
  */
 export function MobileHero({
   totalBalanceLabel,
+  hideBalances = false,
   isAdmin,
   depositInputId,
 }: MobileHeroProps): React.JSX.Element {
@@ -43,7 +45,11 @@ export function MobileHero({
           {t.metrics.totalLiquidity}
         </span>
         <div className="text-3xl font-bold text-nyx-text tracking-tight tabular-nums mt-1 font-sans">
-          {totalBalanceLabel}
+          {hideBalances ? (
+            <span className="tracking-widest text-nyx-muted select-none">••••••</span>
+          ) : (
+            totalBalanceLabel
+          )}
         </div>
       </div>
 

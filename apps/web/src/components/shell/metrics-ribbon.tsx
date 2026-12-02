@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import type { AccountResponse } from '@nyx/contracts';
-import { EyeIcon, EyeOffIcon, PixIcon, ReceiptIcon, TransferIcon } from '../icons';
+import { PixIcon, ReceiptIcon, TransferIcon } from '../icons';
 import { useI18n } from '../../lib/i18n';
 import { totalsByCurrency } from '../../lib/money';
 import { MoneyDisplay } from '../money-display';
@@ -12,7 +12,6 @@ import { routes } from './routes';
 interface MetricsRibbonProps {
   accounts: AccountResponse[];
   hideBalances?: boolean;
-  onToggleHideBalances?: () => void;
 }
 
 /**
@@ -21,7 +20,6 @@ interface MetricsRibbonProps {
 export function MetricsRibbon({
   accounts,
   hideBalances = false,
-  onToggleHideBalances,
 }: MetricsRibbonProps): React.JSX.Element {
   const { t } = useI18n();
   const totals = totalsByCurrency(accounts);
@@ -31,20 +29,7 @@ export function MetricsRibbon({
       <h1 className="sr-only">{t.header.overviewTitle}</h1>
 
       <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-nyx-muted">{t.metrics.totalLiquidity}</span>
-          {onToggleHideBalances && (
-            <button
-              type="button"
-              onClick={onToggleHideBalances}
-              className="p-1 rounded-md text-nyx-muted hover:text-white hover:bg-white/[0.06] transition-colors"
-              aria-label={hideBalances ? t.metrics.showBalance : t.metrics.hideBalance}
-              title={hideBalances ? t.metrics.showBalance : t.metrics.hideBalance}
-            >
-              {hideBalances ? <EyeOffIcon size={15} /> : <EyeIcon size={15} />}
-            </button>
-          )}
-        </div>
+        <span className="text-xs font-medium text-nyx-muted">{t.metrics.totalLiquidity}</span>
 
         <div className="text-3xl sm:text-4xl font-semibold text-white tracking-tight tabular-nums font-sans flex items-baseline flex-wrap gap-x-3 gap-y-1">
           {hideBalances ? (

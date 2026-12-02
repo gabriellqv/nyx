@@ -2,6 +2,7 @@
 
 import React, { useId, useMemo, useState } from 'react';
 import { useI18n } from '../../lib/i18n';
+import { usePrivacy } from '../../lib/privacy';
 import { describeError, newIdempotencyKey } from '../../lib/api';
 import { parseMajorAmountToMinorUnits } from '../../lib/money';
 import { useAccounts, useCreateTransfer } from '../../lib/queries';
@@ -17,6 +18,7 @@ const AMOUNT_PRESETS = ['10.00', '50.00', '100.00', '250.00'];
  */
 export function TransferForm(): React.JSX.Element {
   const { t, formatMoney } = useI18n();
+  const { hideSensitiveData } = usePrivacy();
   const { showNotice, clearNotice } = useNotice();
   const { data: accounts = [] } = useAccounts();
   const createTransfer = useCreateTransfer();
@@ -251,7 +253,11 @@ export function TransferForm(): React.JSX.Element {
             <div>
               <div className="text-xs font-semibold text-[#f87171]">{t.transfers.debitTitle}</div>
               <div className="text-xs text-nyx-text mt-0.5">
-                {sourceAccount ? sourceAccount.accountNumber : t.transfers.originLabel}
+                {sourceAccount
+                  ? hideSensitiveData
+                    ? `••••${sourceAccount.accountNumber.slice(-4)}`
+                    : sourceAccount.accountNumber
+                  : t.transfers.originLabel}
               </div>
               <div className="text-[11px] text-nyx-muted">{t.transfers.debitLeg}</div>
             </div>
@@ -268,7 +274,9 @@ export function TransferForm(): React.JSX.Element {
               <div className="text-xs font-semibold text-[#4ade80]">{t.transfers.creditTitle}</div>
               <div className="text-xs text-nyx-text mt-0.5">
                 {destinationAccount
-                  ? destinationAccount.accountNumber
+                  ? hideSensitiveData
+                    ? `••••${destinationAccount.accountNumber.slice(-4)}`
+                    : destinationAccount.accountNumber
                   : t.transfers.destinationLabel}
               </div>
               <div className="text-[11px] text-nyx-muted">{t.transfers.creditLeg}</div>

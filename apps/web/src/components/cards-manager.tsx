@@ -10,6 +10,7 @@ import type {
   MerchantCategory,
 } from '@nyx/contracts';
 import { useI18n } from '../lib/i18n';
+import { usePrivacy } from '../lib/privacy';
 import { useNotice } from './shell/notice';
 import { readApiError, type ApiFetch } from '../lib/api';
 import { parseMajorAmountToMinorUnits } from '../lib/money';
@@ -69,6 +70,7 @@ export function CardsManager({
   isAdmin = false,
 }: CardsManagerProps): React.JSX.Element {
   const { t, formatMoney } = useI18n();
+  const { hideSensitiveData } = usePrivacy();
 
   const [cards, setCards] = useState<CardResponse[]>([]);
   const [loadingCards, setLoadingCards] = useState(true);
@@ -431,7 +433,7 @@ export function CardsManager({
                     {card.type === 'virtual' ? t.cards.virtualBadge : t.cards.physicalBadge}
                   </span>
                   <span className="font-mono text-[11px] opacity-75">
-                    •••• {card.cardNumberMasked.slice(-4)}
+                    {hideSensitiveData ? '•••• ••••' : `•••• ${card.cardNumberMasked.slice(-4)}`}
                   </span>
                 </button>
               ))}
@@ -506,18 +508,24 @@ export function CardsManager({
                       {t.cards.availableSpend}
                     </span>
                     <span className="text-2xl sm:text-3xl font-semibold tracking-tight text-white font-sans mt-0.5 block tabular-nums">
-                      {formatMoney(availableToday, currency)}
+                      {hideSensitiveData ? (
+                        <span className="tracking-widest text-nyx-muted select-none">••••••</span>
+                      ) : (
+                        formatMoney(availableToday, currency)
+                      )}
                     </span>
                   </div>
 
                   <div className="flex flex-col gap-3 z-10">
                     <div className="flex items-center justify-between">
                       <span className="font-mono text-base sm:text-lg tracking-widest text-[#e5e0f0] select-all">
-                        {showSensitiveData && credentials
-                          ? formatCardNumber(credentials.cardNumber)
-                          : `••••  ••••  ••••  ${activeCard.cardNumberMasked.slice(-4)}`}
+                        {hideSensitiveData
+                          ? '••••  ••••  ••••  ••••'
+                          : showSensitiveData && credentials
+                            ? formatCardNumber(credentials.cardNumber)
+                            : `••••  ••••  ••••  ${activeCard.cardNumberMasked.slice(-4)}`}
                       </span>
-                      {credentials && (
+                      {credentials && !hideSensitiveData && (
                         <button
                           type="button"
                           onClick={event => {
@@ -547,7 +555,7 @@ export function CardsManager({
                           {t.cards.expiryDate}
                         </span>
                         <span className="tabular-nums font-medium block leading-tight">
-                          {activeCard.expirationDate}
+                          {hideSensitiveData ? '••/••' : activeCard.expirationDate}
                         </span>
                       </div>
                       <div className="text-right shrink-0 w-[50px]">
@@ -555,7 +563,9 @@ export function CardsManager({
                           {t.cards.cvv}
                         </span>
                         <span className="tabular-nums font-medium block leading-tight">
-                          {showSensitiveData && credentials ? credentials.cvv : '•••'}
+                          {!hideSensitiveData && showSensitiveData && credentials
+                            ? credentials.cvv
+                            : '•••'}
                         </span>
                       </div>
                     </div>
@@ -599,7 +609,9 @@ export function CardsManager({
                       </div>
                       <div className="w-16 h-9 rounded bg-[#100f1d] border border-nyx-border px-2 flex items-center justify-center">
                         <span className="font-mono text-xs font-bold text-nyx-highlight tracking-widest tabular-nums">
-                          {showSensitiveData && credentials ? credentials.cvv : '•••'}
+                          {!hideSensitiveData && showSensitiveData && credentials
+                            ? credentials.cvv
+                            : '•••'}
                         </span>
                       </div>
                     </div>
@@ -727,7 +739,7 @@ export function CardsManager({
                   {t.cards.dailyLimitControl}
                 </span>
                 <span className="font-mono text-xs text-nyx-highlight">
-                  {t.cards.percentUtilized(spendPercent.toFixed(1))}
+                  {hideSensitiveData ? '••%' : t.cards.percentUtilized(spendPercent.toFixed(1))}
                 </span>
               </div>
 
@@ -736,11 +748,11 @@ export function CardsManager({
                 role="progressbar"
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-valuenow={spendPercent}
+                aria-valuenow={hideSensitiveData ? 0 : spendPercent}
               >
                 <div
                   className="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-nyx-primary to-nyx-highlight"
-                  style={{ width: `${spendPercent}%` }}
+                  style={{ width: hideSensitiveData ? '0%' : `${spendPercent}%` }}
                 />
               </div>
 
@@ -748,13 +760,21 @@ export function CardsManager({
                 <div className="p-3 rounded bg-nyx-sidebar border border-nyx-border">
                   <span className="text-nyx-muted text-[11px] block">{t.cards.spentToday}</span>
                   <span className="text-sm font-semibold text-nyx-text font-sans mt-0.5 block tabular-nums">
-                    {formatMoney(spentToday, currency)}
+                    {hideSensitiveData ? (
+                      <span className="tracking-widest text-nyx-muted select-none">••••••</span>
+                    ) : (
+                      formatMoney(spentToday, currency)
+                    )}
                   </span>
                 </div>
                 <div className="p-3 rounded bg-nyx-sidebar border border-nyx-border">
                   <span className="text-nyx-muted text-[11px] block">{t.cards.dailyLimit}</span>
                   <span className="text-sm font-semibold text-nyx-text font-sans mt-0.5 block tabular-nums">
-                    {formatMoney(activeCard.dailyLimit, currency)}
+                    {hideSensitiveData ? (
+                      <span className="tracking-widest text-nyx-muted select-none">••••••</span>
+                    ) : (
+                      formatMoney(activeCard.dailyLimit, currency)
+                    )}
                   </span>
                 </div>
               </div>
@@ -802,9 +822,11 @@ export function CardsManager({
                           </span>
                         </div>
                         <div className="flex items-center gap-3 font-mono">
-                          <span className="text-nyx-muted text-[11px]">{item.percent}%</span>
+                          <span className="text-nyx-muted text-[11px]">
+                            {hideSensitiveData ? '••%' : `${item.percent}%`}
+                          </span>
                           <span className="text-nyx-text font-semibold tabular-nums">
-                            {formatMoney(item.total, currency)}
+                            {hideSensitiveData ? '••••••' : formatMoney(item.total, currency)}
                           </span>
                         </div>
                       </div>
@@ -852,12 +874,16 @@ export function CardsManager({
                       <div className="text-right shrink-0">
                         <span
                           className={`font-mono font-medium text-xs block ${
-                            transaction.status === 'approved'
-                              ? 'text-nyx-text'
-                              : 'text-nyx-muted line-through'
+                            hideSensitiveData
+                              ? 'text-nyx-muted tracking-widest select-none'
+                              : transaction.status === 'approved'
+                                ? 'text-nyx-text'
+                                : 'text-nyx-muted line-through'
                           }`}
                         >
-                          -{formatMoney(transaction.amount, transaction.currency)}
+                          {hideSensitiveData
+                            ? '••••••'
+                            : `-${formatMoney(transaction.amount, transaction.currency)}`}
                         </span>
                         <span
                           className={`text-[10px] font-mono ${
@@ -880,7 +906,8 @@ export function CardsManager({
             </div>
 
             <div className="text-[11px] text-nyx-muted font-mono">
-              {statusLabel(activeCard.status)} · {activeCard.cardNumberMasked}
+              {statusLabel(activeCard.status)} ·{' '}
+              {hideSensitiveData ? '•••• •••• •••• ••••' : activeCard.cardNumberMasked}
             </div>
           </div>
         </div>

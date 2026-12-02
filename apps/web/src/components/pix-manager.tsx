@@ -20,6 +20,7 @@ import {
   SearchIcon,
 } from './icons';
 import { useI18n } from '../lib/i18n';
+import { usePrivacy } from '../lib/privacy';
 import { useNotice } from './shell/notice';
 import { newIdempotencyKey, readApiError, type ApiFetch } from '../lib/api';
 import { minorUnitsToDecimalString, parseMajorAmountToMinorUnits } from '../lib/money';
@@ -43,6 +44,7 @@ export function PixManager({
   holderName,
 }: PixManagerProps): React.JSX.Element {
   const { t, formatMoney } = useI18n();
+  const { hideSensitiveData } = usePrivacy();
 
   // Pix settles in reais only, so only active BRL accounts can send or hold keys.
   const pixAccounts = useMemo(
@@ -764,7 +766,7 @@ export function PixManager({
                             {key.keyType}
                           </span>
                           <span className="text-xs font-mono font-medium text-nyx-text truncate">
-                            {key.keyValue}
+                            {hideSensitiveData ? '••••••••••••' : key.keyValue}
                           </span>
                         </div>
                         <div className="text-[10px] text-nyx-muted mt-0.5 font-mono">
@@ -855,7 +857,7 @@ export function PixManager({
                   {t.pix.copyPastePayload}
                 </span>
                 <div className="p-2.5 rounded-lg bg-nyx-card border border-nyx-border font-mono text-[11px] text-nyx-muted break-all">
-                  {generatedPayload}
+                  {hideSensitiveData ? '••••••••••••••••••••••••••••••••' : generatedPayload}
                 </div>
                 <button
                   type="button"

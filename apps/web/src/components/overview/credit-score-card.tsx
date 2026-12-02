@@ -68,16 +68,18 @@ export function CreditScoreCard({
       <div
         className="w-full h-3 rounded-full bg-white/[0.1] overflow-hidden flex items-center"
         role="progressbar"
-        aria-valuenow={clamped}
+        aria-valuenow={hideBalances ? 0 : clamped}
         aria-valuemin={0}
         aria-valuemax={MAX_SCORE}
         aria-label={t.cards.creditScoreTitle}
       >
         <div
-          className={`h-full rounded-l-full transition-all duration-500 ${band.barColor} ${
-            percent < 100 ? 'border-r-[3px] border-[#131426]' : 'rounded-r-full'
+          className={`h-full rounded-l-full transition-all duration-500 ${
+            hideBalances ? 'bg-white/20' : band.barColor
+          } ${
+            !hideBalances && percent < 100 ? 'border-r-[3px] border-[#131426]' : 'rounded-r-full'
           }`}
-          style={{ width: `${percent}%` }}
+          style={{ width: hideBalances ? '0%' : `${percent}%` }}
         />
       </div>
 
@@ -93,9 +95,11 @@ export function CreditScoreCard({
         )}
 
         <span
-          className={`px-3 py-1 rounded-lg text-xs font-semibold tracking-tight ${band.badgeClass}`}
+          className={`px-3 py-1 rounded-lg text-xs font-semibold tracking-tight ${
+            hideBalances ? 'bg-white/[0.08] text-nyx-muted select-none' : band.badgeClass
+          }`}
         >
-          {band.label}
+          {hideBalances ? '••••' : band.label}
         </span>
       </div>
     </div>

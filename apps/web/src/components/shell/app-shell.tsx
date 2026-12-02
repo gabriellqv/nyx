@@ -3,11 +3,12 @@
 import React, { useCallback, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
-import { AlertIcon, MenuIcon, RefreshIcon } from '../icons';
+import { AlertIcon, EyeIcon, EyeOffIcon, MenuIcon, RefreshIcon } from '../icons';
 import { NyxLogo } from '../nyx-logo';
 import { Footer } from '../footer';
 import { useI18n } from '../../lib/i18n';
 import { ApiError } from '../../lib/api';
+import { usePrivacy } from '../../lib/privacy';
 import { useSession } from '../../lib/session/session-provider';
 import { useAccounts, useTransfers } from '../../lib/queries';
 import { DesktopNav, MobileNav } from './navigation';
@@ -25,6 +26,7 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const { user, signOut } = useSession();
+  const { hideSensitiveData, toggleSensitiveData } = usePrivacy();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const accountsQuery = useAccounts();
@@ -54,6 +56,23 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={toggleSensitiveData}
+              aria-pressed={hideSensitiveData}
+              className={`p-1.5 rounded-lg transition active:scale-[0.98] ${
+                hideSensitiveData
+                  ? 'text-nyx-highlight bg-white/[0.06] hover:bg-white/[0.1]'
+                  : 'text-nyx-muted hover:text-white hover:bg-white/[0.06]'
+              }`}
+              title={hideSensitiveData ? t.header.showSensitiveData : t.header.hideSensitiveData}
+              aria-label={
+                hideSensitiveData ? t.header.showSensitiveData : t.header.hideSensitiveData
+              }
+            >
+              {hideSensitiveData ? <EyeOffIcon size={17} /> : <EyeIcon size={17} />}
+            </button>
+
+            <button
+              type="button"
               onClick={() => void queryClient.invalidateQueries()}
               disabled={isFetching}
               className="hidden md:inline-flex p-1.5 rounded-lg text-nyx-muted hover:text-white hover:bg-white/[0.06] transition active:scale-[0.98]"
@@ -65,7 +84,7 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
 
             <div
               className="w-7 h-7 rounded-full bg-nyx-card border border-nyx-border flex items-center justify-center font-mono text-xs font-bold text-nyx-highlight"
-              title={user?.email ?? 'User'}
+              title={hideSensitiveData ? undefined : (user?.email ?? 'User')}
             >
               {initial}
             </div>

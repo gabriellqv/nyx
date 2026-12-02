@@ -13,6 +13,7 @@ import {
   ShieldCheckIcon,
 } from './icons';
 import { useI18n } from '../lib/i18n';
+import { usePrivacy } from '../lib/privacy';
 import { describeError } from '../lib/api';
 import { useStatement } from '../lib/queries';
 import { AccountSelect } from './account-select';
@@ -43,6 +44,7 @@ function periodStart(period: PeriodFilter): string | null {
  */
 export function StatementManager({ accounts }: StatementManagerProps): React.JSX.Element {
   const { t, formatMoney } = useI18n();
+  const { hideSensitiveData } = usePrivacy();
 
   const [chosenAccountId, setChosenAccountId] = useState('');
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('all');
@@ -128,7 +130,11 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
           <div className="flex items-baseline justify-between pt-1">
             <span className="text-xs text-nyx-muted">{t.statement.currentBalance}</span>
             <span className="text-lg font-semibold font-sans tabular-nums text-nyx-text">
-              {formatMoney(page.balance, page.currency)}
+              {hideSensitiveData ? (
+                <span className="tracking-widest text-nyx-muted select-none">••••••</span>
+              ) : (
+                formatMoney(page.balance, page.currency)
+              )}
             </span>
           </div>
         )}
@@ -282,14 +288,27 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
                   <div className="text-left sm:text-right">
                     <div
                       className={`text-sm font-semibold font-sans tabular-nums ${
-                        isInflow ? 'text-emerald-400' : 'text-nyx-text'
+                        hideSensitiveData
+                          ? 'text-nyx-muted tracking-widest select-none'
+                          : isInflow
+                            ? 'text-emerald-400'
+                            : 'text-nyx-text'
                       }`}
                     >
-                      {isInflow ? '+' : '-'}
-                      {formatMoney(entry.amount, entry.currency)}
+                      {hideSensitiveData ? (
+                        '••••••'
+                      ) : (
+                        <>
+                          {isInflow ? '+' : '-'}
+                          {formatMoney(entry.amount, entry.currency)}
+                        </>
+                      )}
                     </div>
                     <div className="text-[10px] font-mono text-nyx-muted mt-0.5">
-                      {t.statement.balanceAfter}: {formatMoney(entry.balanceAfter, entry.currency)}
+                      {t.statement.balanceAfter}:{' '}
+                      {hideSensitiveData
+                        ? '••••••'
+                        : formatMoney(entry.balanceAfter, entry.currency)}
                     </div>
                   </div>
 
@@ -364,8 +383,14 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
                 {t.statement.amount}
               </span>
               <div className="text-3xl font-bold text-nyx-text font-sans tabular-nums">
-                {selectedEntry.direction === 'credit' ? '+' : '-'}
-                {formatMoney(selectedEntry.amount, selectedEntry.currency)}
+                {hideSensitiveData ? (
+                  <span className="tracking-widest text-nyx-muted select-none">••••••</span>
+                ) : (
+                  <>
+                    {selectedEntry.direction === 'credit' ? '+' : '-'}
+                    {formatMoney(selectedEntry.amount, selectedEntry.currency)}
+                  </>
+                )}
               </div>
               <div className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 font-mono mt-1">
                 <CheckIcon size={13} />
@@ -400,7 +425,9 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
               <div className="flex justify-between gap-4 pb-2 border-b border-nyx-border/40">
                 <dt className="text-nyx-muted">{t.statement.balanceAfter}</dt>
                 <dd className="text-nyx-text font-medium text-right">
-                  {formatMoney(selectedEntry.balanceAfter, selectedEntry.currency)}
+                  {hideSensitiveData
+                    ? '••••••'
+                    : formatMoney(selectedEntry.balanceAfter, selectedEntry.currency)}
                 </dd>
               </div>
               <div className="flex flex-col gap-1 pt-1">

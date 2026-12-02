@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AuditIcon, CloseIcon, OutboxIcon, RefreshIcon, SettingsIcon } from '../icons';
 import { LanguageSwitch } from '../language-switch';
 import { useI18n } from '../../lib/i18n';
+import { usePrivacy } from '../../lib/privacy';
 import { useSession } from '../../lib/session/session-provider';
 import { routes } from './routes';
 
@@ -23,6 +24,7 @@ export function SettingsModal({
 }: SettingsModalProps): React.JSX.Element {
   const { t } = useI18n();
   const { user, isAdmin } = useSession();
+  const { hideSensitiveData } = usePrivacy();
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
@@ -107,7 +109,9 @@ export function SettingsModal({
           </div>
           <div className="flex items-center justify-between text-xs pt-1 border-t border-nyx-border/40 font-mono">
             <span className="text-nyx-muted">{t.settings.operatorEmailLabel}</span>
-            <span className="text-nyx-text font-medium">{user?.email ?? '-'}</span>
+            <span className="text-nyx-text font-medium">
+              {hideSensitiveData ? '••••••••' : (user?.email ?? '-')}
+            </span>
           </div>
           <div className="flex items-center justify-between text-xs font-mono">
             <span className="text-nyx-muted">{t.settings.operatorRoleLabel}</span>

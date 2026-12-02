@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { AccountResponse } from '@nyx/contracts';
 import { useI18n, type TranslationDictionary } from '../lib/i18n';
+import { usePrivacy } from '../lib/privacy';
 import { CheckIcon, ChevronDownIcon } from './icons';
 
 interface AccountSelectProps {
@@ -53,6 +54,7 @@ export function AccountSelect({
   'aria-label': ariaLabel,
 }: AccountSelectProps): React.JSX.Element {
   const { t, formatMoney } = useI18n();
+  const { hideSensitiveData } = usePrivacy();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -134,10 +136,14 @@ export function AccountSelect({
             )}
             <span className="text-nyx-muted text-[10px] select-none">·</span>
             <span className="font-mono text-white text-xs truncate">
-              {selectedAccount.accountNumber}
+              {hideSensitiveData
+                ? `••••${selectedAccount.accountNumber.slice(-4)}`
+                : selectedAccount.accountNumber}
             </span>
             <span className="text-nyx-muted text-[11px] font-sans tabular-nums ml-auto shrink-0 font-medium">
-              {formatMoney(selectedAccount.balance, selectedAccount.currency)}
+              {hideSensitiveData
+                ? '••••••'
+                : formatMoney(selectedAccount.balance, selectedAccount.currency)}
             </span>
           </div>
         ) : (
@@ -184,13 +190,15 @@ export function AccountSelect({
                   </span>
                   <span className="text-nyx-muted text-[10px] select-none">·</span>
                   <span className="font-mono text-xs text-white truncate">
-                    {account.accountNumber}
+                    {hideSensitiveData
+                      ? `••••${account.accountNumber.slice(-4)}`
+                      : account.accountNumber}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="text-xs font-semibold font-sans tabular-nums text-white/90">
-                    {formatMoney(account.balance, account.currency)}
+                    {hideSensitiveData ? '••••••' : formatMoney(account.balance, account.currency)}
                   </span>
                   {isSelected && <CheckIcon size={14} className="text-nyx-highlight" />}
                 </div>

@@ -66,6 +66,8 @@ export interface TranslationDictionary {
     outboxTitle: string;
     subtitle: string;
     refreshTitle: string;
+    hideSensitiveData: string;
+    showSensitiveData: string;
   };
   metrics: {
     totalLiquidity: string;

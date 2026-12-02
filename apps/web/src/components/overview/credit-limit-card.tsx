@@ -80,14 +80,14 @@ export function CreditLimitCard({
       <div
         className="w-full h-3 rounded-full bg-white/[0.08] overflow-hidden"
         role="progressbar"
-        aria-valuenow={Math.round(usedPercent)}
+        aria-valuenow={hideBalances ? 0 : Math.round(usedPercent)}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-label={t.cards.creditLimitTitle}
       >
         <div
           className="h-full rounded-full bg-gradient-to-r from-nyx-primary to-nyx-highlight transition-all duration-500"
-          style={{ width: `${usedPercent}%` }}
+          style={{ width: hideBalances ? '0%' : `${usedPercent}%` }}
         />
       </div>
 
