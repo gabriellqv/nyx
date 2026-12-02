@@ -14,8 +14,6 @@ interface AccountsGridProps {
   onReconcile: (accountId: string) => void;
 }
 
-type ViewMode = 'cards' | 'table';
-
 function getAccountBadge(
   type: string,
   t: TranslationDictionary,
@@ -49,7 +47,6 @@ export function AccountsGrid({
 }: AccountsGridProps): React.JSX.Element {
   const { t } = useI18n();
   const { showNotice } = useNotice();
-  const [viewMode, setViewMode] = useState<ViewMode>('cards');
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -85,52 +82,21 @@ export function AccountsGrid({
           {t.accounts.registryTitle}
         </h2>
 
-        <div className="flex items-center gap-2">
-          {/* Quick Filter */}
-          {accounts.length > 2 && (
-            <div className="relative">
-              <SearchIcon
-                size={13}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-nyx-muted pointer-events-none"
-              />
-              <input
-                type="text"
-                placeholder={t.accounts.searchPlaceholder}
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                className="h-8 pl-8 pr-2.5 rounded-lg bg-[#121324] border border-white/[0.08] text-xs text-nyx-text placeholder:text-nyx-muted/60 focus:outline-none focus:border-nyx-highlight transition w-36 sm:w-48 font-mono"
-              />
-            </div>
-          )}
-
-          {/* View Toggle */}
-          <div className="flex items-center rounded-lg bg-[#121324] border border-white/[0.08] p-0.5">
-            <button
-              type="button"
-              onClick={() => setViewMode('cards')}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium transition ${
-                viewMode === 'cards'
-                  ? 'bg-[#1b1c36] text-white shadow-sm'
-                  : 'text-nyx-muted hover:text-white'
-              }`}
-              title={t.accounts.viewCards}
-            >
-              {t.accounts.viewCardsLabel}
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium transition ${
-                viewMode === 'table'
-                  ? 'bg-[#1b1c36] text-white shadow-sm'
-                  : 'text-nyx-muted hover:text-white'
-              }`}
-              title={t.accounts.viewLedger}
-            >
-              {t.accounts.viewLedgerLabel}
-            </button>
+        {accounts.length > 2 && (
+          <div className="relative">
+            <SearchIcon
+              size={13}
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-nyx-muted pointer-events-none"
+            />
+            <input
+              type="text"
+              placeholder={t.accounts.searchPlaceholder}
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              className="h-8 pl-8 pr-2.5 rounded-lg bg-[#121324] border border-white/[0.08] text-xs text-nyx-text placeholder:text-nyx-muted/60 focus:outline-none focus:border-nyx-highlight transition w-full sm:w-48 font-mono"
+            />
           </div>
-        </div>
+        )}
       </div>
 
       {/* Loading Skeleton */}
@@ -164,93 +130,6 @@ export function AccountsGrid({
           <div className="flex flex-col gap-1 max-w-sm">
             <span className="text-sm font-semibold text-white">{t.accounts.emptyTitle}</span>
             <p className="text-xs text-nyx-muted leading-relaxed">{t.accounts.emptyText}</p>
-          </div>
-        </div>
-      ) : viewMode === 'table' ? (
-        /* Ledger Table View */
-        <div className="rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] overflow-hidden shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-white/[0.06] bg-[#121324]/60 text-nyx-muted font-mono uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-4 font-medium">{t.accounts.accountNumber}</th>
-                  <th className="py-3 px-4 font-medium">{t.accounts.thCategory}</th>
-                  <th className="py-3 px-4 font-medium">{t.accounts.thCurrency}</th>
-                  <th className="py-3 px-4 font-medium text-right">
-                    {t.accounts.availableBalance}
-                  </th>
-                  <th className="py-3 px-4 font-medium text-center">{t.accounts.thStatus}</th>
-                  <th className="py-3 px-4 font-medium text-right">{t.accounts.thIntegrity}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.04]">
-                {filteredAccounts.map(account => {
-                  const badge = getAccountBadge(account.type, t);
-                  const isAccountCopied = copiedId === account.accountNumber;
-
-                  return (
-                    <tr
-                      key={account.id}
-                      className="hover:bg-white/[0.02] transition-colors"
-                      data-testid="account-card"
-                    >
-                      <td className="py-3.5 px-4 font-mono font-medium text-white">
-                        <div className="flex items-center gap-2">
-                          <span>{account.accountNumber}</span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              copyToClipboard(account.accountNumber, account.accountNumber)
-                            }
-                            className="text-nyx-muted hover:text-white transition"
-                            title={t.accounts.copyAccountNumber}
-                          >
-                            {isAccountCopied ? (
-                              <CheckIcon size={13} className="text-emerald-400" />
-                            ) : (
-                              <CopyIcon size={13} />
-                            )}
-                          </button>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className={`text-xs font-medium ${badge.color}`}>{badge.label}</span>
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-nyx-muted">{account.currency}</td>
-                      <td className="py-3.5 px-4 text-right font-semibold text-white tabular-nums text-sm">
-                        {hideBalances ? (
-                          <span className="tracking-widest text-nyx-muted select-none">••••••</span>
-                        ) : (
-                          <MoneyDisplay value={account.balance} currency={account.currency} />
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        {account.status === 'active' ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs text-emerald-400 font-mono">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                            <span>{t.status.active}</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/20">
-                            <span>{account.status}</span>
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => onReconcile(account.id)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#141528] hover:bg-[#1f2038] text-nyx-highlight hover:text-white border border-white/[0.06] text-xs font-medium transition active:scale-95"
-                        >
-                          <AuditIcon size={13} />
-                          <span>{t.accounts.auditLedger}</span>
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
           </div>
         </div>
       ) : (
