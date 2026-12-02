@@ -98,14 +98,12 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
     <div className="flex flex-col gap-6">
       <div className="p-4 rounded-xl bg-nyx-card border border-nyx-border flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-nyx-sidebar border border-nyx-border flex items-center justify-center text-nyx-highlight">
-              <ReceiptIcon size={20} />
-            </div>
-            <div>
+          <div>
+            <div className="flex items-center gap-2">
+              <ReceiptIcon size={20} className="text-nyx-highlight shrink-0" />
               <h2 className="text-sm font-semibold text-nyx-text">{t.statement.title}</h2>
-              <p className="text-xs text-nyx-muted mt-0.5">{t.statement.subtitle}</p>
             </div>
+            <p className="text-xs text-nyx-muted mt-1">{t.statement.subtitle}</p>
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">

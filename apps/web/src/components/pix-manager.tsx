@@ -338,14 +338,12 @@ export function PixManager({
     <div className="flex flex-col gap-6">
       {/* Account Selector & Navigation Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-nyx-card border border-nyx-border">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#32BCAD]/10 border border-[#32BCAD]/30 flex items-center justify-center text-[#32BCAD]">
-            <PixIcon size={22} />
-          </div>
-          <div>
+        <div>
+          <div className="flex items-center gap-2">
+            <PixIcon size={20} className="text-[#32BCAD] shrink-0" />
             <h2 className="text-sm font-semibold text-nyx-text">{t.pix.title}</h2>
-            <p className="text-xs text-nyx-muted mt-0.5">{t.pix.subtitle}</p>
           </div>
+          <p className="text-xs text-nyx-muted mt-1">{t.pix.subtitle}</p>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
