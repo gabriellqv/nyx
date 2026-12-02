@@ -1044,13 +1044,15 @@ export function CardsManager({
         <div
           role="dialog"
           aria-modal="true"
+          onClick={() => setIsCancelModalOpen(false)}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in"
         >
-          <div className="w-full max-w-md p-6 rounded-2xl bg-nyx-card border border-rose-500/30 shadow-2xl flex flex-col gap-4">
-            <div className="flex items-center gap-3 text-rose-400">
-              <div className="w-9 h-9 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center">
-                <AlertIcon size={18} />
-              </div>
+          <div
+            onClick={event => event.stopPropagation()}
+            className="w-full max-w-md p-6 rounded-2xl bg-nyx-card border border-rose-500/30 shadow-2xl flex flex-col gap-4"
+          >
+            <div className="flex items-center gap-2.5 text-rose-400">
+              <AlertIcon size={20} className="shrink-0" />
               <h3 className="text-sm font-semibold text-white">{t.cards.cancelCard}</h3>
             </div>
             <p className="text-xs text-nyx-muted leading-relaxed">{t.cards.cancelCardConfirm}</p>
@@ -1058,15 +1060,15 @@ export function CardsManager({
               <button
                 type="button"
                 onClick={() => setIsCancelModalOpen(false)}
-                className="px-3.5 py-1.5 rounded-lg text-xs border border-white/[0.08] text-nyx-muted hover:text-white transition"
+                className="px-3.5 py-1.5 rounded-lg text-xs font-medium border border-white/[0.08] text-nyx-text hover:text-white hover:bg-white/[0.05] transition"
               >
-                {t.cards.cancel}
+                {t.cards.keepCard}
               </button>
               <button
                 type="button"
                 onClick={() => void updateStatus('cancelled')}
                 disabled={isSubmitting}
-                className="px-4 py-1.5 rounded-lg text-xs font-medium bg-rose-600 hover:bg-rose-500 text-white transition active:scale-95 disabled:opacity-50"
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition active:scale-95 disabled:opacity-50"
               >
                 {t.cards.cancelCard}
               </button>

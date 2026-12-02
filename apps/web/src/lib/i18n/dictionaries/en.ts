@@ -134,6 +134,7 @@ export const en: TranslationDictionary = {
     unfreezeCard: 'Unblock',
     cancelCard: 'Cancel card',
     cancelCardConfirm: 'Cancel this card? Cancellation cannot be undone.',
+    keepCard: 'Keep card',
     adjustLimit: 'Adjust Limit',
     viewDetails: 'Show Details',
     hideDetails: 'Hide',

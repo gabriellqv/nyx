@@ -129,6 +129,7 @@ export interface TranslationDictionary {
     unfreezeCard: string;
     cancelCard: string;
     cancelCardConfirm: string;
+    keepCard: string;
     adjustLimit: string;
     viewDetails: string;
     hideDetails: string;

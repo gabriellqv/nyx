@@ -133,6 +133,7 @@ export const ptBR: TranslationDictionary = {
     unfreezeCard: 'Desbloquear',
     cancelCard: 'Cancelar cartão',
     cancelCardConfirm: 'Cancelar este cartão? O cancelamento não pode ser desfeito.',
+    keepCard: 'Manter cartão',
     adjustLimit: 'Ajustar Limite',
     viewDetails: 'Ver Dados',
     hideDetails: 'Ocultar',
