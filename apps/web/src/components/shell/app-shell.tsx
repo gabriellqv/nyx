@@ -51,29 +51,29 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
             <DesktopNav />
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setIsSettingsOpen(true)}
-              className="p-1.5 rounded-lg bg-nyx-card border border-nyx-border text-nyx-muted hover:text-nyx-text transition active:scale-[0.98]"
+              className="p-1.5 rounded-lg text-nyx-muted hover:text-white hover:bg-white/[0.06] transition active:scale-[0.98]"
               title={t.settings.title}
               aria-label={t.settings.title}
             >
-              <SettingsIcon size={14} />
+              <SettingsIcon size={16} />
             </button>
 
             <button
               type="button"
               onClick={() => void queryClient.invalidateQueries()}
               disabled={isFetching}
-              className="hidden md:inline-flex p-1.5 rounded-lg bg-nyx-card border border-nyx-border text-nyx-muted hover:text-nyx-text transition active:scale-[0.98]"
+              className="hidden md:inline-flex p-1.5 rounded-lg text-nyx-muted hover:text-white hover:bg-white/[0.06] transition active:scale-[0.98]"
               title={t.header.refreshTitle}
               aria-label={t.header.refreshTitle}
             >
-              <RefreshIcon size={14} className={isFetching ? 'animate-spin' : ''} />
+              <RefreshIcon size={16} className={isFetching ? 'animate-spin' : ''} />
             </button>
 
-            <div className="flex items-center gap-2 pl-2 border-l border-nyx-border">
+            <div className="flex items-center gap-2.5 ml-1">
               <div
                 className="w-7 h-7 rounded-full bg-nyx-card border border-nyx-border flex items-center justify-center font-mono text-xs font-bold text-nyx-highlight"
                 title={user?.email ?? 'User'}
