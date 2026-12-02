@@ -14,7 +14,9 @@ interface MobileHeroProps {
 }
 
 const tileClass =
-  'rounded-2xl bg-[#16172a] hover:bg-[#1d1f36] border border-white/[0.04] py-3 px-1.5 flex flex-col items-center justify-center gap-2 transition-all duration-200 active:scale-95 group shadow-sm';
+  'flex flex-col items-center justify-center gap-2 transition-all duration-200 active:scale-95 group';
+const tileCircleClass =
+  'w-14 h-14 rounded-full bg-[#16172a] group-hover:bg-[#1d1f36] border border-white/[0.06] group-hover:border-nyx-highlight/30 flex items-center justify-center shadow-sm transition-all duration-200';
 const tileLabelClass =
   'text-[11px] font-medium text-[#d4ceee] group-hover:text-white transition-colors truncate max-w-full tracking-tight';
 
@@ -35,7 +37,7 @@ export function MobileHero({
   };
 
   return (
-    <div className="md:hidden flex flex-col gap-4 p-5 rounded-2xl bg-gradient-to-b from-[#151527] to-[#100F1D] border border-nyx-border shadow-xl">
+    <div className="md:hidden flex flex-col gap-4 p-5 rounded-3xl bg-gradient-to-b from-[#151527] to-[#100F1D] border border-nyx-border shadow-xl">
       <div>
         <span className="text-[11px] text-nyx-muted uppercase tracking-wider font-medium">
           {t.metrics.totalLiquidity}
@@ -45,40 +47,55 @@ export function MobileHero({
         </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-2 pt-3 border-t border-nyx-border/60">
+      <div className="grid grid-cols-4 gap-2 pt-4 border-t border-nyx-border/60">
         <Link href={routes.pix} className={tileClass}>
-          <div className="text-[#32BCAD] group-hover:scale-110 transition-transform duration-200">
-            <PixIcon size={20} />
+          <div className={`${tileCircleClass} text-[#32BCAD]`}>
+            <PixIcon
+              size={21}
+              className="group-hover:scale-110 transition-transform duration-200"
+            />
           </div>
           <span className={tileLabelClass}>{t.mobile.quickActions.pix}</span>
         </Link>
 
         {isAdmin ? (
           <button type="button" onClick={focusDeposit} className={tileClass}>
-            <div className="text-[#a78bfa] group-hover:scale-110 transition-transform duration-200">
-              <PlusIcon size={20} />
+            <div className={`${tileCircleClass} text-[#a78bfa]`}>
+              <PlusIcon
+                size={21}
+                className="group-hover:scale-110 transition-transform duration-200"
+              />
             </div>
             <span className={tileLabelClass}>{t.mobile.quickActions.deposit}</span>
           </button>
         ) : (
           <Link href={routes.transfers} className={tileClass}>
-            <div className="text-[#a78bfa] group-hover:scale-110 transition-transform duration-200">
-              <TransferIcon size={20} />
+            <div className={`${tileCircleClass} text-[#a78bfa]`}>
+              <TransferIcon
+                size={21}
+                className="group-hover:scale-110 transition-transform duration-200"
+              />
             </div>
             <span className={tileLabelClass}>{t.mobile.quickActions.transfer}</span>
           </Link>
         )}
 
         <Link href={routes.cards} className={tileClass}>
-          <div className="text-[#a78bfa] group-hover:scale-110 transition-transform duration-200">
-            <CreditCardIcon size={20} />
+          <div className={`${tileCircleClass} text-[#a78bfa]`}>
+            <CreditCardIcon
+              size={21}
+              className="group-hover:scale-110 transition-transform duration-200"
+            />
           </div>
           <span className={tileLabelClass}>{t.mobile.quickActions.cards}</span>
         </Link>
 
         <Link href={routes.statement} className={tileClass}>
-          <div className="text-[#a78bfa] group-hover:scale-110 transition-transform duration-200">
-            <ReceiptIcon size={20} />
+          <div className={`${tileCircleClass} text-[#a78bfa]`}>
+            <ReceiptIcon
+              size={21}
+              className="group-hover:scale-110 transition-transform duration-200"
+            />
           </div>
           <span className={tileLabelClass}>{t.mobile.quickActions.statement}</span>
         </Link>
