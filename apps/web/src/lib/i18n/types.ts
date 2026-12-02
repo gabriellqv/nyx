@@ -138,6 +138,9 @@ export interface TranslationDictionary {
     dailyLimit: string;
     availableSpend: string;
     spentToday: string;
+    creditLimitTitle: string;
+    creditLimitUsed: string;
+    creditLimitAvailable: string;
     cardHolder: string;
     expiryDate: string;
     cvv: string;

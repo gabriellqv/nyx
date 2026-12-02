@@ -7,6 +7,7 @@ import { useAccounts, useTransfers } from '../../lib/queries';
 import { useSession } from '../../lib/session/session-provider';
 import { useRunReconciliation } from '../reconciliation/use-run-reconciliation';
 import { AccountsGrid } from './accounts-grid';
+import { CreditLimitCard } from './credit-limit-card';
 import { DepositForm } from './deposit-form';
 import { MobileHero } from './mobile-hero';
 import { RecentTransfers } from './recent-transfers';
@@ -47,6 +48,8 @@ export function OverviewDashboard(): React.JSX.Element {
         hideBalances={hideBalances}
         onReconcile={accountId => void reconciliation.run(accountId)}
       />
+
+      <CreditLimitCard hideBalances={hideBalances} />
 
       {isAdmin && <DepositForm accounts={accounts} amountInputId={DEPOSIT_AMOUNT_INPUT_ID} />}
 
