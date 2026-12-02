@@ -12,12 +12,14 @@ interface SettingsModalProps {
   onClose: () => void;
   onRefresh?: () => void;
   isRefreshing?: boolean;
+  onSignOut?: () => void;
 }
 
 export function SettingsModal({
   onClose,
   onRefresh,
   isRefreshing = false,
+  onSignOut,
 }: SettingsModalProps): React.JSX.Element {
   const { t } = useI18n();
   const { user, isAdmin } = useSession();
@@ -141,7 +143,22 @@ export function SettingsModal({
           </div>
         )}
 
-        <div className="flex justify-end pt-1">
+        <div className="flex items-center justify-between gap-3 pt-2 border-t border-nyx-border/50">
+          {onSignOut ? (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onSignOut();
+              }}
+              className="px-4 py-2 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/25 transition active:scale-[0.98]"
+            >
+              {t.auth.signOut}
+            </button>
+          ) : (
+            <span />
+          )}
+
           <button
             type="button"
             onClick={onClose}

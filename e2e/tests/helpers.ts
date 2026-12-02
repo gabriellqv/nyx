@@ -39,9 +39,12 @@ export function generateValidCpf(): string {
 export async function loginAs(page: Page, email: string, password: string): Promise<void> {
   await page.goto('/');
 
-  // If already logged in, sign out first
-  const signOutBtn = page.getByRole('button', { name: /(?:Sign out|Sair)/i }).first();
-  if (await signOutBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+  // If already logged in, open settings and sign out first
+  const settingsBtn = page.getByRole('button', { name: /(?:Settings|Configurações)/i }).first();
+  if (await settingsBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+    await settingsBtn.click();
+    const signOutBtn = page.getByRole('button', { name: /(?:Sign out|Sair)/i }).first();
+    await expect(signOutBtn).toBeVisible({ timeout: 5000 });
     await signOutBtn.click();
     await page.waitForLoadState('networkidle').catch(() => undefined);
   }
@@ -54,10 +57,10 @@ export async function loginAs(page: Page, email: string, password: string): Prom
   await page.locator('input#auth-password').fill(password);
   await page.locator('button[type="submit"]').click();
 
-  // Wait until authenticated: header or navigation visible
+  // Wait until authenticated: header menu button or onboarding visible
   await expect(
     page
-      .getByRole('button', { name: /(?:Sign out|Sair)/i })
+      .getByRole('button', { name: /(?:Settings|Configurações)/i })
       .first()
       .or(page.locator('#onboarding-name')),
   ).toBeVisible({ timeout: 15000 });

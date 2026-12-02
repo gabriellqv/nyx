@@ -3,7 +3,7 @@
 import React, { useCallback, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
-import { AlertIcon, RefreshIcon, SettingsIcon } from '../icons';
+import { AlertIcon, MenuIcon, RefreshIcon } from '../icons';
 import { NyxLogo } from '../nyx-logo';
 import { Footer } from '../footer';
 import { useI18n } from '../../lib/i18n';
@@ -51,17 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
             <DesktopNav />
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsSettingsOpen(true)}
-              className="p-1.5 rounded-lg text-nyx-muted hover:text-white hover:bg-white/[0.06] transition active:scale-[0.98]"
-              title={t.settings.title}
-              aria-label={t.settings.title}
-            >
-              <SettingsIcon size={16} />
-            </button>
-
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => void queryClient.invalidateQueries()}
@@ -73,21 +63,22 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
               <RefreshIcon size={16} className={isFetching ? 'animate-spin' : ''} />
             </button>
 
-            <div className="flex items-center gap-2.5 ml-1">
-              <div
-                className="w-7 h-7 rounded-full bg-nyx-card border border-nyx-border flex items-center justify-center font-mono text-xs font-bold text-nyx-highlight"
-                title={user?.email ?? 'User'}
-              >
-                {initial}
-              </div>
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="px-2.5 py-1 rounded-lg text-xs border border-nyx-border text-nyx-muted hover:text-nyx-text active:scale-[0.98] transition"
-              >
-                {t.auth.signOut}
-              </button>
+            <div
+              className="w-7 h-7 rounded-full bg-nyx-card border border-nyx-border flex items-center justify-center font-mono text-xs font-bold text-nyx-highlight"
+              title={user?.email ?? 'User'}
+            >
+              {initial}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setIsSettingsOpen(true)}
+              className="p-1.5 rounded-lg text-nyx-muted hover:text-white hover:bg-white/[0.06] transition active:scale-[0.98]"
+              title={t.settings.title}
+              aria-label={t.settings.title}
+            >
+              <MenuIcon size={19} />
+            </button>
           </div>
         </div>
       </header>
@@ -129,6 +120,7 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
             onClose={closeSettings}
             onRefresh={() => void queryClient.invalidateQueries()}
             isRefreshing={isFetching}
+            onSignOut={handleSignOut}
           />
         )}
       </main>
