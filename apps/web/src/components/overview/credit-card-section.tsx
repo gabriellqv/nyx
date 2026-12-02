@@ -47,14 +47,23 @@ export function CreditCardSection({
 
   if (cardsQuery.isPending) {
     return (
-      <section className="flex flex-col gap-3" aria-busy="true">
-        <div className="h-4 w-36 bg-nyx-sidebar rounded animate-pulse" />
-        <div className="rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] p-5 sm:p-6 flex flex-col gap-3 animate-pulse">
+      <div
+        className="h-full rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] p-5 sm:p-6 flex flex-col justify-between gap-5 animate-pulse"
+        aria-busy="true"
+      >
+        <div className="h-4 w-36 bg-nyx-sidebar rounded" />
+        <div className="flex flex-col gap-2">
           <div className="h-3.5 w-24 bg-nyx-sidebar rounded" />
           <div className="h-8 w-40 bg-nyx-sidebar rounded" />
-          <div className="h-3.5 w-48 bg-nyx-sidebar rounded" />
         </div>
-      </section>
+        <div className="flex flex-col gap-3">
+          <div className="h-2.5 w-full bg-nyx-sidebar rounded-full" />
+          <div className="flex items-center justify-between">
+            <div className="h-6 w-24 bg-nyx-sidebar rounded" />
+            <div className="h-6 w-24 bg-nyx-sidebar rounded" />
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -64,71 +73,104 @@ export function CreditCardSection({
 
   const limit = BigInt(primaryCard.dailyLimit);
   const available = limit > currentInvoice ? limit - currentInvoice : 0n;
+  const usedPercent = limit > 0n ? Math.min(100, Number((currentInvoice * 1000n) / limit) / 10) : 0;
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="credit-card-section-title">
-      <h2
-        id="credit-card-section-title"
-        className="text-sm font-semibold text-white tracking-tight flex items-center gap-2"
-      >
-        <CreditCardIcon size={16} className="text-nyx-highlight" />
-        <span>{t.cards.creditCardSectionTitle}</span>
-      </h2>
+    <Link
+      href={routes.cards}
+      aria-labelledby="credit-card-section-title"
+      className="h-full rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] hover:border-nyx-highlight/40 hover:shadow-xl hover:shadow-black/30 transition-all duration-200 p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-5 group"
+    >
+      <div className="flex items-center justify-between gap-4">
+        <h2
+          id="credit-card-section-title"
+          className="text-sm sm:text-base font-medium text-nyx-text group-hover:text-white transition-colors flex items-center gap-2"
+        >
+          <CreditCardIcon size={16} className="text-nyx-highlight shrink-0" />
+          <span>{t.cards.creditCardSectionTitle}</span>
+        </h2>
 
-      <Link
-        href={routes.cards}
-        className="block rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] hover:border-nyx-highlight/40 hover:shadow-xl hover:shadow-black/30 transition-all duration-200 p-5 sm:p-6 shadow-sm group"
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-nyx-muted">{t.cards.currentInvoice}</span>
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="text-nyx-muted group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0"
+          aria-hidden="true"
+        >
+          <path d="m9 18 6-6-6-6" />
+        </svg>
+      </div>
 
+      <div className="flex flex-col gap-1">
+        <span className="text-xs font-medium text-nyx-muted">{t.cards.currentInvoice}</span>
+        {hideBalances ? (
+          <span className="text-3xl sm:text-[32px] font-semibold tracking-widest text-nyx-muted select-none">
+            ••••••
+          </span>
+        ) : (
+          <MoneyDisplay
+            value={currentInvoice.toString()}
+            currency={primaryCard.currency}
+            className="text-3xl sm:text-[32px] font-semibold text-white"
+            symbolClassName="text-xl sm:text-2xl text-nyx-muted/80"
+          />
+        )}
+      </div>
+
+      <div className="flex flex-col gap-3 pt-4 border-t border-white/[0.06]">
+        <div
+          className="w-full h-2.5 rounded-full bg-white/[0.08] overflow-hidden"
+          role="progressbar"
+          aria-valuenow={hideBalances ? 0 : Math.round(usedPercent)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={t.cards.creditLimitTitle}
+        >
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-nyx-primary to-nyx-highlight transition-all duration-500"
+            style={{ width: hideBalances ? '0%' : `${usedPercent}%` }}
+          />
+        </div>
+
+        <div className="flex items-end justify-between gap-4">
+          <div className="flex flex-col gap-0.5">
             {hideBalances ? (
-              <span className="text-3xl sm:text-[32px] font-semibold tracking-widest text-nyx-muted select-none">
+              <span className="text-base sm:text-lg font-semibold tracking-widest text-nyx-muted select-none">
                 ••••••
               </span>
             ) : (
               <MoneyDisplay
                 value={currentInvoice.toString()}
                 currency={primaryCard.currency}
-                className="text-3xl sm:text-[32px] font-semibold text-white"
-                symbolClassName="text-xl sm:text-2xl text-nyx-muted/80"
+                className="text-base sm:text-lg font-semibold text-white"
+                symbolClassName="text-xs sm:text-sm text-nyx-muted font-medium"
               />
             )}
-
-            <p className="text-xs text-nyx-muted mt-1 flex items-baseline gap-1.5 flex-wrap">
-              <span>{t.cards.availableLimitPrefix}</span>
-              {hideBalances ? (
-                <span className="font-medium tracking-widest text-nyx-muted select-none">
-                  ••••••
-                </span>
-              ) : (
-                <MoneyDisplay
-                  value={available.toString()}
-                  currency={primaryCard.currency}
-                  className="text-xs font-semibold text-nyx-text"
-                  symbolClassName="text-[11px] text-nyx-muted font-medium"
-                />
-              )}
-            </p>
+            <span className="text-xs text-nyx-muted">{t.cards.creditLimitUsed}</span>
           </div>
 
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="text-nyx-muted group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0 mt-1"
-            aria-hidden="true"
-          >
-            <path d="m9 18 6-6-6-6" />
-          </svg>
+          <div className="flex flex-col items-end gap-0.5 text-right">
+            {hideBalances ? (
+              <span className="text-base sm:text-lg font-semibold tracking-widest text-nyx-muted select-none">
+                ••••••
+              </span>
+            ) : (
+              <MoneyDisplay
+                value={available.toString()}
+                currency={primaryCard.currency}
+                className="text-base sm:text-lg font-semibold text-white"
+                symbolClassName="text-xs sm:text-sm text-nyx-muted font-medium"
+              />
+            )}
+            <span className="text-xs text-nyx-muted">{t.cards.creditLimitAvailable}</span>
+          </div>
         </div>
-      </Link>
-    </section>
+      </div>
+    </Link>
   );
 }
