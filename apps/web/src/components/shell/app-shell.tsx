@@ -83,7 +83,7 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="hidden sm:inline-block px-2.5 py-1 rounded-lg text-xs border border-nyx-border text-nyx-muted hover:text-nyx-text active:scale-[0.98] transition"
+                className="px-2.5 py-1 rounded-lg text-xs border border-nyx-border text-nyx-muted hover:text-nyx-text active:scale-[0.98] transition"
               >
                 {t.auth.signOut}
               </button>
@@ -93,45 +93,6 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
       </header>
 
       <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 pb-36 md:pb-8 flex flex-col gap-6 flex-1">
-        {/* Mobile identity and status bar */}
-        <div className="md:hidden flex items-center justify-between p-3.5 rounded-2xl bg-nyx-card border border-nyx-border shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-nyx-sidebar border border-nyx-border flex items-center justify-center font-mono text-sm font-bold text-nyx-highlight">
-              {initial}
-            </div>
-            <div>
-              <div className="text-xs font-semibold text-nyx-text">
-                {t.mobile.greeting(
-                  user?.email ? user.email.split('@')[0] : t.settings.defaultOperator,
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-nyx-muted font-mono mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span>{t.settings.activeSession}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setIsSettingsOpen(true)}
-              className="p-2 rounded-xl bg-nyx-sidebar border border-nyx-border text-nyx-muted hover:text-nyx-text active:scale-95 transition"
-              title={t.settings.title}
-              aria-label={t.settings.title}
-            >
-              <SettingsIcon size={15} />
-            </button>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="px-2.5 py-1.5 rounded-xl bg-nyx-sidebar border border-nyx-border text-[11px] text-nyx-muted hover:text-nyx-text active:scale-95 transition"
-            >
-              {t.auth.signOut}
-            </button>
-          </div>
-        </div>
-
         {pathname !== routes.overview && (
           <div className="hidden md:flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-nyx-border/60">
             <div>
