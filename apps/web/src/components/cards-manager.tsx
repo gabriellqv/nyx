@@ -339,13 +339,6 @@ export function CardsManager({
     setTimeout(() => setCopyFeedback(null), 2500);
   };
 
-  const statusLabel = (status: CardStatus): string =>
-    status === 'active'
-      ? t.cards.activeStatus
-      : status === 'blocked'
-        ? t.cards.blockedStatus
-        : t.cards.cancelledStatus;
-
   const blockedByBank =
     activeCard?.status === 'blocked' && activeCard.blockedBy !== 'customer' && !isAdmin;
 
@@ -903,11 +896,6 @@ export function CardsManager({
                   ))}
                 </div>
               )}
-            </div>
-
-            <div className="text-[11px] text-nyx-muted font-mono">
-              {statusLabel(activeCard.status)} ·{' '}
-              {hideSensitiveData ? '•••• •••• •••• ••••' : activeCard.cardNumberMasked}
             </div>
           </div>
         </div>
