@@ -204,7 +204,7 @@ describe('Pix (integration)', () => {
 
       expect(response.body.destinationAccountId).toBeUndefined();
       expect(JSON.stringify(response.body)).not.toContain(accountAId);
-      expect(response.body.recipientName).toBe('Ana S***');
+      expect(response.body.recipientName).toBe('Ana Souza');
     });
 
     it('forbids lookups by users that are not linked to a customer', async () => {
