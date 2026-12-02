@@ -323,6 +323,7 @@ export const en: TranslationDictionary = {
     reconciliationDiscrepancy: (acc: string) => `Discrepancy detected on account ${acc} balance`,
     reconciliationError: (err: string) => `Error verifying balance: ${err}`,
     invalidAmount: 'Enter a positive amount with at most two decimal places.',
+    requiredField: 'Please fill out this field.',
     genericFailure: 'The server rejected the operation.',
   },
   notFound: {

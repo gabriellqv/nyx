@@ -25,6 +25,7 @@ import { newIdempotencyKey, readApiError, type ApiFetch } from '../lib/api';
 import { minorUnitsToDecimalString, parseMajorAmountToMinorUnits } from '../lib/money';
 import { buildPixBrCode, parsePixBrCode } from '../lib/pix-brcode';
 import { AccountSelect } from './account-select';
+import { FieldError } from './field-error';
 
 const PIX_CURRENCY = 'BRL';
 
@@ -57,18 +58,21 @@ export function PixManager({
   const [loadingKeys, setLoadingKeys] = useState(false);
   const [newKeyType, setNewKeyType] = useState<PixKeyType>('cpf');
   const [newKeyValue, setNewKeyValue] = useState('');
+  const [keyValueError, setKeyValueError] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
   const [pendingVerification, setPendingVerification] = useState<{
     keyId: string;
     demoCode?: string;
   } | null>(null);
   const [verificationCode, setVerificationCode] = useState('');
+  const [verificationError, setVerificationError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
 
   const [searchKeyInput, setSearchKeyInput] = useState('');
   const [searchingRecipient, setSearchingRecipient] = useState(false);
   const [recipient, setRecipient] = useState<ResolvePixKeyResponse | null>(null);
   const [transferAmount, setTransferAmount] = useState('');
+  const [transferAmountError, setTransferAmountError] = useState<string | null>(null);
   const [transferDescription, setTransferDescription] = useState('');
   const [sending, setSending] = useState(false);
   const [transferNonce, setTransferNonce] = useState(0);
@@ -128,6 +132,12 @@ export function PixManager({
   const handleRegisterKey = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
     if (!selectedAccount) return;
+    if (newKeyType !== 'random' && !newKeyValue.trim()) {
+      setKeyValueError(t.notices.requiredField);
+      showNotice({ type: 'error', message: t.notices.requiredField });
+      return;
+    }
+    setKeyValueError(null);
     setRegistering(true);
 
     try {
@@ -166,6 +176,12 @@ export function PixManager({
   const handleVerifyKey = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
     if (!pendingVerification || !selectedAccount) return;
+    if (!verificationCode.trim()) {
+      setVerificationError(t.notices.requiredField);
+      showNotice({ type: 'error', message: t.notices.requiredField });
+      return;
+    }
+    setVerificationError(null);
     setVerifying(true);
     try {
       const response = await apiFetch(`/pix/keys/${pendingVerification.keyId}/verify`, {
@@ -232,10 +248,15 @@ export function PixManager({
 
     const amountMinor = parseMajorAmountToMinorUnits(transferAmount, PIX_CURRENCY);
     if (!amountMinor) {
-      showNotice({ type: 'error', message: t.notices.invalidAmount });
+      const errorMessage = transferAmount.trim()
+        ? t.notices.invalidAmount
+        : t.notices.requiredField;
+      setTransferAmountError(errorMessage);
+      showNotice({ type: 'error', message: errorMessage });
       return;
     }
 
+    setTransferAmountError(null);
     setSending(true);
     try {
       const response = await apiFetch('/pix/transfers', {
@@ -467,6 +488,7 @@ export function PixManager({
             {recipient && (
               <form
                 onSubmit={handleExecutePixTransfer}
+                noValidate
                 className="flex flex-col gap-4 animate-in fade-in"
               >
                 <div className="p-4 rounded-xl bg-[#142328] border border-[#224840] flex flex-col gap-2.5 text-xs">
@@ -512,10 +534,18 @@ export function PixManager({
                     inputMode="decimal"
                     placeholder="0,00"
                     value={transferAmount}
-                    onChange={event => setTransferAmount(event.target.value)}
-                    className="w-full h-9 px-3 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text font-mono tabular-nums focus:border-nyx-highlight focus:outline-none"
-                    required
+                    onChange={event => {
+                      setTransferAmount(event.target.value);
+                      if (transferAmountError) setTransferAmountError(null);
+                    }}
+                    aria-invalid={Boolean(transferAmountError)}
+                    className={`w-full h-9 px-3 rounded-lg bg-nyx-sidebar border text-xs text-nyx-text font-mono tabular-nums focus:outline-none transition ${
+                      transferAmountError
+                        ? 'border-rose-500/70 focus:border-rose-400'
+                        : 'border-nyx-border focus:border-nyx-highlight'
+                    }`}
                   />
+                  <FieldError message={transferAmountError} />
                 </div>
 
                 <div>
@@ -588,7 +618,7 @@ export function PixManager({
               <p className="text-[11px] text-nyx-muted mt-1.5">{t.pix.ownershipHint}</p>
             </div>
 
-            <form onSubmit={handleRegisterKey} className="flex flex-col gap-3">
+            <form onSubmit={handleRegisterKey} noValidate className="flex flex-col gap-3">
               <div>
                 <label htmlFor="pix-type" className="block text-xs text-nyx-muted mb-1">
                   {t.pix.keyTypeLabel}
@@ -596,7 +626,10 @@ export function PixManager({
                 <select
                   id="pix-type"
                   value={newKeyType}
-                  onChange={event => setNewKeyType(event.target.value as PixKeyType)}
+                  onChange={event => {
+                    setNewKeyType(event.target.value as PixKeyType);
+                    if (keyValueError) setKeyValueError(null);
+                  }}
                   className="w-full h-9 px-2.5 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text focus:border-nyx-highlight focus:outline-none"
                 >
                   <option value="cpf">{t.pix.keyTypeCpf}</option>
@@ -615,7 +648,11 @@ export function PixManager({
                     id="pix-val"
                     type="text"
                     value={newKeyValue}
-                    onChange={event => setNewKeyValue(event.target.value)}
+                    onChange={event => {
+                      setNewKeyValue(event.target.value);
+                      if (keyValueError) setKeyValueError(null);
+                    }}
+                    aria-invalid={Boolean(keyValueError)}
                     placeholder={
                       newKeyType === 'cpf'
                         ? '000.000.000-00'
@@ -623,9 +660,13 @@ export function PixManager({
                           ? 'voce@exemplo.com'
                           : '+5511999999999'
                     }
-                    className="w-full h-9 px-3 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text font-mono focus:border-nyx-highlight focus:outline-none"
-                    required
+                    className={`w-full h-9 px-3 rounded-lg bg-nyx-sidebar border text-xs text-nyx-text font-mono focus:outline-none transition ${
+                      keyValueError
+                        ? 'border-rose-500/70 focus:border-rose-400'
+                        : 'border-nyx-border focus:border-nyx-highlight'
+                    }`}
                   />
+                  <FieldError message={keyValueError} />
                 </div>
               )}
 
@@ -642,6 +683,7 @@ export function PixManager({
             {pendingVerification && (
               <form
                 onSubmit={handleVerifyKey}
+                noValidate
                 className="p-4 rounded-xl bg-nyx-sidebar/80 border border-nyx-highlight/30 flex flex-col gap-3"
               >
                 <div>
@@ -656,18 +698,27 @@ export function PixManager({
                 <label htmlFor="pix-verify-code" className="sr-only">
                   {t.pix.verificationCodeLabel}
                 </label>
-                <input
-                  id="pix-verify-code"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="\d{6}"
-                  maxLength={6}
-                  required
-                  value={verificationCode}
-                  onChange={event => setVerificationCode(event.target.value.replace(/\D/g, ''))}
-                  placeholder={t.pix.verificationCodeLabel}
-                  className="w-full h-9 px-3 rounded-lg bg-nyx-card border border-nyx-border text-xs text-nyx-text font-mono tracking-widest focus:border-nyx-highlight focus:outline-none"
-                />
+                <div>
+                  <input
+                    id="pix-verify-code"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={verificationCode}
+                    onChange={event => {
+                      setVerificationCode(event.target.value.replace(/\D/g, ''));
+                      if (verificationError) setVerificationError(null);
+                    }}
+                    aria-invalid={Boolean(verificationError)}
+                    placeholder={t.pix.verificationCodeLabel}
+                    className={`w-full h-9 px-3 rounded-lg bg-nyx-card border text-xs text-nyx-text font-mono tracking-widest focus:outline-none transition ${
+                      verificationError
+                        ? 'border-rose-500/70 focus:border-rose-400'
+                        : 'border-nyx-border focus:border-nyx-highlight'
+                    }`}
+                  />
+                  <FieldError message={verificationError} />
+                </div>
                 <button
                   type="submit"
                   disabled={verifying || verificationCode.length !== 6}
@@ -773,7 +824,7 @@ export function PixManager({
               <p className="text-xs text-nyx-muted mt-0.5">{t.pix.generateQrHint}</p>
             </div>
 
-            <form onSubmit={handleGenerateQr} className="flex flex-col gap-3">
+            <form onSubmit={handleGenerateQr} noValidate className="flex flex-col gap-3">
               <div>
                 <label htmlFor="qr-amount" className="block text-xs text-nyx-muted mb-1">
                   {t.pix.receiveAmountLabel}

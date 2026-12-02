@@ -9,6 +9,7 @@ import { useDeposit } from '../../lib/queries';
 import { useNotice } from '../shell/notice';
 import { ChevronDownIcon, ChevronUpIcon, PlusIcon, ShieldCheckIcon } from '../icons';
 import { AccountSelect } from '../account-select';
+import { FieldError } from '../field-error';
 
 interface DepositFormProps {
   accounts: AccountResponse[];
@@ -29,6 +30,7 @@ export function DepositForm({ accounts, amountInputId }: DepositFormProps): Reac
 
   const [selectedAccountId, setSelectedAccountId] = useState('');
   const [amount, setAmount] = useState('');
+  const [amountError, setAmountError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
 
   const accountId = selectedAccountId || accounts[0]?.id || '';
@@ -45,10 +47,13 @@ export function DepositForm({ accounts, amountInputId }: DepositFormProps): Reac
 
     const amountMinor = parseMajorAmountToMinorUnits(amount, currency);
     if (!amountMinor) {
-      showNotice({ type: 'error', message: t.notices.invalidAmount });
+      const errorMessage = amount.trim() ? t.notices.invalidAmount : t.notices.requiredField;
+      setAmountError(errorMessage);
+      showNotice({ type: 'error', message: errorMessage });
       return;
     }
 
+    setAmountError(null);
     clearNotice();
     try {
       await deposit.mutateAsync({
@@ -92,6 +97,7 @@ export function DepositForm({ accounts, amountInputId }: DepositFormProps): Reac
 
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-end"
         aria-label={t.accounts.depositSectionTitle}
       >
@@ -128,8 +134,16 @@ export function DepositForm({ accounts, amountInputId }: DepositFormProps): Reac
               min="0.01"
               placeholder="0,00"
               value={amount}
-              onChange={event => setAmount(event.target.value)}
-              className="w-full h-10 pl-9 pr-8 rounded-xl bg-[#121324] border border-white/[0.08] text-xs text-white tabular-nums font-sans focus:outline-none focus:border-nyx-highlight transition"
+              onChange={event => {
+                setAmount(event.target.value);
+                if (amountError) setAmountError(null);
+              }}
+              aria-invalid={Boolean(amountError)}
+              className={`w-full h-10 pl-9 pr-8 rounded-xl bg-[#121324] border text-xs text-white tabular-nums font-sans focus:outline-none transition ${
+                amountError
+                  ? 'border-rose-500/70 focus:border-rose-400'
+                  : 'border-white/[0.08] focus:border-nyx-highlight'
+              }`}
             />
             <div className="absolute right-1 top-1/2 -translate-y-1/2 flex flex-col -space-y-0.5">
               <button
@@ -162,6 +176,7 @@ export function DepositForm({ accounts, amountInputId }: DepositFormProps): Reac
               </button>
             </div>
           </div>
+          <FieldError message={amountError} />
         </div>
 
         <div className="lg:col-span-3 flex flex-col gap-1.5">

@@ -325,6 +325,7 @@ export const ptBR: TranslationDictionary = {
     reconciliationDiscrepancy: (acc: string) => `Divergência encontrada no saldo da conta ${acc}`,
     reconciliationError: (err: string) => `Erro ao verificar saldo: ${err}`,
     invalidAmount: 'Informe um valor positivo, com no máximo duas casas decimais.',
+    requiredField: 'Preencha este campo.',
     genericFailure: 'A operação foi recusada pelo servidor.',
   },
   notFound: {

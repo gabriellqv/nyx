@@ -7,6 +7,7 @@ import { parseMajorAmountToMinorUnits } from '../../lib/money';
 import { useAccounts, useCreateTransfer } from '../../lib/queries';
 import { useNotice } from '../shell/notice';
 import { AccountSelect } from '../account-select';
+import { FieldError } from '../field-error';
 import { ChevronDownIcon, ChevronUpIcon } from '../icons';
 
 const AMOUNT_PRESETS = ['10.00', '50.00', '100.00', '250.00'];
@@ -28,6 +29,7 @@ export function TransferForm(): React.JSX.Element {
   const [selectedSourceId, setSelectedSourceId] = useState('');
   const [selectedDestinationId, setSelectedDestinationId] = useState('');
   const [amount, setAmount] = useState('');
+  const [amountError, setAmountError] = useState<string | null>(null);
   const [description, setDescription] = useState('');
   const [nonce, setNonce] = useState(0);
 
@@ -56,10 +58,13 @@ export function TransferForm(): React.JSX.Element {
 
     const amountMinor = parseMajorAmountToMinorUnits(amount, currency);
     if (!amountMinor) {
-      showNotice({ type: 'error', message: t.notices.invalidAmount });
+      const errorMessage = amount.trim() ? t.notices.invalidAmount : t.notices.requiredField;
+      setAmountError(errorMessage);
+      showNotice({ type: 'error', message: errorMessage });
       return;
     }
 
+    setAmountError(null);
     clearNotice();
     try {
       await createTransfer.mutateAsync({
@@ -99,6 +104,7 @@ export function TransferForm(): React.JSX.Element {
 
         <form
           onSubmit={handleSubmit}
+          noValidate
           className="flex flex-col gap-4"
           aria-labelledby="transfer-form-title"
         >
@@ -150,8 +156,16 @@ export function TransferForm(): React.JSX.Element {
                 min="0.01"
                 placeholder="0,00"
                 value={amount}
-                onChange={event => setAmount(event.target.value)}
-                className="w-full h-10 pl-9 pr-8 rounded-xl bg-[#121324] border border-white/[0.08] text-xs text-white tabular-nums font-sans focus:outline-none focus:border-nyx-highlight transition"
+                onChange={event => {
+                  setAmount(event.target.value);
+                  if (amountError) setAmountError(null);
+                }}
+                aria-invalid={Boolean(amountError)}
+                className={`w-full h-10 pl-9 pr-8 rounded-xl bg-[#121324] border text-xs text-white tabular-nums font-sans focus:outline-none transition ${
+                  amountError
+                    ? 'border-rose-500/70 focus:border-rose-400'
+                    : 'border-white/[0.08] focus:border-nyx-highlight'
+                }`}
               />
               <div className="absolute right-1 top-1/2 -translate-y-1/2 flex flex-col -space-y-0.5">
                 <button
@@ -184,6 +198,7 @@ export function TransferForm(): React.JSX.Element {
                 </button>
               </div>
             </div>
+            <FieldError message={amountError} />
             <div className="flex flex-wrap gap-2 mt-2.5">
               {AMOUNT_PRESETS.map(preset => (
                 <button

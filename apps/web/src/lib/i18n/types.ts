@@ -294,6 +294,7 @@ export interface TranslationDictionary {
     reconciliationDiscrepancy: (acc: string) => string;
     reconciliationError: (err: string) => string;
     invalidAmount: string;
+    requiredField: string;
     genericFailure: string;
   };
   notFound: {

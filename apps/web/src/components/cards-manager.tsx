@@ -15,6 +15,7 @@ import { readApiError, type ApiFetch } from '../lib/api';
 import { parseMajorAmountToMinorUnits } from '../lib/money';
 import { NyxLogo } from './nyx-logo';
 import { AccountSelect } from './account-select';
+import { FieldError } from './field-error';
 import {
   AlertIcon,
   CheckIcon,
@@ -87,7 +88,10 @@ export function CardsManager({
   const [newCardType, setNewCardType] = useState<'virtual' | 'physical'>('virtual');
   const [newCardLimit, setNewCardLimit] = useState('1000');
   const [newCardHolder, setNewCardHolder] = useState('');
+  const [newCardHolderError, setNewCardHolderError] = useState<string | null>(null);
+  const [newCardLimitError, setNewCardLimitError] = useState<string | null>(null);
   const [adjustedLimitInput, setAdjustedLimitInput] = useState('');
+  const [adjustedLimitError, setAdjustedLimitError] = useState<string | null>(null);
 
   const activeAccounts = useMemo(
     () => accounts.filter(account => account.status === 'active'),
@@ -217,6 +221,7 @@ export function CardsManager({
   const handleOpenAdjustLimit = (): void => {
     if (!activeCard) return;
     setAdjustedLimitInput((Number(activeCard.dailyLimit) / 100).toFixed(2));
+    setAdjustedLimitError(null);
     setIsAdjustLimitModalOpen(true);
   };
 
@@ -225,9 +230,14 @@ export function CardsManager({
     if (!activeCard) return;
     const dailyLimitMinor = parseMajorAmountToMinorUnits(adjustedLimitInput, currency);
     if (!dailyLimitMinor) {
-      showNotice({ type: 'error', message: t.notices.invalidAmount });
+      const errorMessage = adjustedLimitInput.trim()
+        ? t.notices.invalidAmount
+        : t.notices.requiredField;
+      setAdjustedLimitError(errorMessage);
+      showNotice({ type: 'error', message: errorMessage });
       return;
     }
+    setAdjustedLimitError(null);
 
     setIsSubmitting(true);
     try {
@@ -253,9 +263,33 @@ export function CardsManager({
     event.preventDefault();
     const account = activeAccounts.find(item => item.id === selectedAccountId);
     if (!account) return;
+
+    let hasError = false;
+    if (!newCardHolder.trim()) {
+      setNewCardHolderError(t.notices.requiredField);
+      hasError = true;
+    } else {
+      setNewCardHolderError(null);
+    }
+
     const dailyLimitMinor = parseMajorAmountToMinorUnits(newCardLimit, account.currency);
     if (!dailyLimitMinor) {
-      showNotice({ type: 'error', message: t.notices.invalidAmount });
+      const errorMessage = newCardLimit.trim() ? t.notices.invalidAmount : t.notices.requiredField;
+      setNewCardLimitError(errorMessage);
+      hasError = true;
+    } else {
+      setNewCardLimitError(null);
+    }
+
+    if (hasError || !dailyLimitMinor) {
+      showNotice({
+        type: 'error',
+        message: !newCardHolder.trim()
+          ? t.notices.requiredField
+          : newCardLimit.trim()
+            ? t.notices.invalidAmount
+            : t.notices.requiredField,
+      });
       return;
     }
 
@@ -878,7 +912,7 @@ export function CardsManager({
               </button>
             </div>
 
-            <form onSubmit={handleCreateCard} className="flex flex-col gap-4">
+            <form onSubmit={handleCreateCard} noValidate className="flex flex-col gap-4">
               <div>
                 <label
                   htmlFor="card-linked-account"
@@ -901,13 +935,21 @@ export function CardsManager({
                 <input
                   id="card-holder"
                   type="text"
-                  required
                   minLength={3}
                   maxLength={26}
                   value={newCardHolder}
-                  onChange={event => setNewCardHolder(event.target.value)}
-                  className="w-full h-9 px-3 rounded bg-nyx-sidebar border border-nyx-border text-xs focus:outline-none focus:border-nyx-highlight uppercase font-mono"
+                  onChange={event => {
+                    setNewCardHolder(event.target.value);
+                    if (newCardHolderError) setNewCardHolderError(null);
+                  }}
+                  aria-invalid={Boolean(newCardHolderError)}
+                  className={`w-full h-9 px-3 rounded bg-nyx-sidebar border text-xs focus:outline-none uppercase font-mono transition ${
+                    newCardHolderError
+                      ? 'border-rose-500/70 focus:border-rose-400'
+                      : 'border-nyx-border focus:border-nyx-highlight'
+                  }`}
                 />
+                <FieldError message={newCardHolderError} />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -934,11 +976,19 @@ export function CardsManager({
                     id="card-limit"
                     type="text"
                     inputMode="decimal"
-                    required
                     value={newCardLimit}
-                    onChange={event => setNewCardLimit(event.target.value)}
-                    className="w-full h-9 px-3 rounded bg-nyx-sidebar border border-nyx-border text-xs focus:outline-none focus:border-nyx-highlight font-mono"
+                    onChange={event => {
+                      setNewCardLimit(event.target.value);
+                      if (newCardLimitError) setNewCardLimitError(null);
+                    }}
+                    aria-invalid={Boolean(newCardLimitError)}
+                    className={`w-full h-9 px-3 rounded bg-nyx-sidebar border text-xs focus:outline-none font-mono transition ${
+                      newCardLimitError
+                        ? 'border-rose-500/70 focus:border-rose-400'
+                        : 'border-nyx-border focus:border-nyx-highlight'
+                    }`}
                   />
+                  <FieldError message={newCardLimitError} />
                 </div>
               </div>
               <p className="text-[11px] text-nyx-muted">
@@ -998,7 +1048,7 @@ export function CardsManager({
               </button>
             </div>
 
-            <form onSubmit={handleSaveLimit} className="flex flex-col gap-5">
+            <form onSubmit={handleSaveLimit} noValidate className="flex flex-col gap-5">
               <div>
                 <label htmlFor="adjust-limit" className="block text-xs text-nyx-muted mb-2">
                   {t.cards.newLimitLabel}
@@ -1007,11 +1057,19 @@ export function CardsManager({
                   id="adjust-limit"
                   type="text"
                   inputMode="decimal"
-                  required
                   value={adjustedLimitInput}
-                  onChange={event => setAdjustedLimitInput(event.target.value)}
-                  className="w-full h-10 px-3 rounded bg-nyx-sidebar border border-nyx-border text-base font-mono text-nyx-text focus:outline-none focus:border-nyx-highlight"
+                  onChange={event => {
+                    setAdjustedLimitInput(event.target.value);
+                    if (adjustedLimitError) setAdjustedLimitError(null);
+                  }}
+                  aria-invalid={Boolean(adjustedLimitError)}
+                  className={`w-full h-10 px-3 rounded bg-nyx-sidebar border text-base font-mono text-nyx-text focus:outline-none transition ${
+                    adjustedLimitError
+                      ? 'border-rose-500/70 focus:border-rose-400'
+                      : 'border-nyx-border focus:border-nyx-highlight'
+                  }`}
                 />
+                <FieldError message={adjustedLimitError} />
                 <p className="text-[11px] text-nyx-muted mt-2">
                   {t.cards.maxLimitHint(formatMoney(MAX_DAILY_LIMIT_MINOR_UNITS, currency))}
                 </p>
