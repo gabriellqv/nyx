@@ -19,8 +19,8 @@ function getScoreBand(
   if (score <= 300) {
     return {
       label: t.cards.creditScoreLow,
-      barColor: 'bg-rose-400',
-      badgeClass: 'bg-rose-400 text-[#100f1d]',
+      barColor: 'bg-[#ef4444]',
+      badgeClass: 'bg-[#ef4444] text-white',
     };
   }
   if (score <= 700) {
@@ -33,14 +33,14 @@ function getScoreBand(
   if (score <= 850) {
     return {
       label: t.cards.creditScoreGood,
-      barColor: 'bg-emerald-400',
-      badgeClass: 'bg-emerald-400 text-[#100f1d]',
+      barColor: 'bg-[#22c55e]',
+      badgeClass: 'bg-[#22c55e] text-[#071f10]',
     };
   }
   return {
     label: t.cards.creditScoreExcellent,
-    barColor: 'bg-cyan-400',
-    badgeClass: 'bg-cyan-400 text-[#100f1d]',
+    barColor: 'bg-[#10b981]',
+    badgeClass: 'bg-[#10b981] text-[#062016]',
   };
 }
 
