@@ -141,6 +141,11 @@ export interface TranslationDictionary {
     creditLimitTitle: string;
     creditLimitUsed: string;
     creditLimitAvailable: string;
+    creditScoreTitle: string;
+    creditScoreLow: string;
+    creditScoreRegular: string;
+    creditScoreGood: string;
+    creditScoreExcellent: string;
     cardHolder: string;
     expiryDate: string;
     cvv: string;

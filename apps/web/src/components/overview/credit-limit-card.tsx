@@ -72,7 +72,7 @@ export function CreditLimitCard({
   return (
     <Link
       href={routes.cards}
-      className="block rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] hover:border-nyx-highlight/40 hover:shadow-xl hover:shadow-black/30 transition-all duration-200 p-5 sm:p-6 shadow-sm group"
+      className="h-full rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] hover:border-nyx-highlight/40 hover:shadow-xl hover:shadow-black/30 transition-all duration-200 p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-5 group"
     >
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-sm sm:text-base font-medium text-nyx-text group-hover:text-white transition-colors">
@@ -82,7 +82,7 @@ export function CreditLimitCard({
       </div>
 
       <div
-        className="mt-5 w-full h-3 rounded-full bg-white/[0.08] overflow-hidden"
+        className="w-full h-3 rounded-full bg-white/[0.08] overflow-hidden"
         role="progressbar"
         aria-valuenow={Math.round(usedPercent)}
         aria-valuemin={0}
@@ -95,7 +95,7 @@ export function CreditLimitCard({
         />
       </div>
 
-      <div className="mt-5 flex items-end justify-between gap-4">
+      <div className="flex items-end justify-between gap-4">
         <div className="flex flex-col gap-0.5">
           {hideBalances ? (
             <span className="text-xl sm:text-2xl font-semibold tracking-widest text-nyx-muted select-none">
