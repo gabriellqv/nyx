@@ -25,7 +25,7 @@ export function OverviewDashboard(): React.JSX.Element {
   const accounts = accountsQuery.data ?? [];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 md:gap-5">
       <MobileHero
         totalBalanceLabel={formatTotalsByCurrency(accounts, formatMoney)}
         hideBalances={hideSensitiveData}

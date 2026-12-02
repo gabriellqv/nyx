@@ -25,7 +25,7 @@ export function MetricsRibbon({
   const totals = totalsByCurrency(accounts);
 
   return (
-    <section className="hidden md:flex items-end justify-between gap-6 flex-wrap pt-1 pb-5 border-b border-white/[0.07]">
+    <section className="hidden md:flex items-end justify-between gap-6 flex-wrap pb-4 border-b border-white/[0.07]">
       <h1 className="sr-only">{t.header.overviewTitle}</h1>
 
       <div className="flex flex-col gap-1.5">

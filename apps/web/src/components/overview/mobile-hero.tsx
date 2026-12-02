@@ -39,12 +39,12 @@ export function MobileHero({
   };
 
   return (
-    <div className="md:hidden flex flex-col gap-4 p-5 rounded-3xl bg-gradient-to-b from-[#151527] to-[#100F1D] border border-nyx-border shadow-xl">
+    <div className="md:hidden flex flex-col gap-3.5 p-4 rounded-3xl bg-gradient-to-b from-[#151527] to-[#100F1D] border border-nyx-border shadow-xl">
       <div>
         <span className="text-[11px] text-nyx-muted uppercase tracking-wider font-medium">
           {t.metrics.totalLiquidity}
         </span>
-        <div className="text-3xl font-bold text-nyx-text tracking-tight tabular-nums mt-1 font-sans">
+        <div className="text-3xl font-bold text-nyx-text tracking-tight tabular-nums mt-0.5 font-sans">
           {hideBalances ? (
             <span className="tracking-widest text-nyx-muted select-none">••••••</span>
           ) : (
@@ -53,7 +53,7 @@ export function MobileHero({
         </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-2 pt-4 border-t border-nyx-border/60">
+      <div className="grid grid-cols-4 gap-2 pt-3.5 border-t border-nyx-border/60">
         <Link href={routes.pix} className={tileClass}>
           <div className={`${tileCircleClass} text-[#32BCAD]`}>
             <PixIcon

@@ -82,8 +82,8 @@ export function DepositForm({ accounts, amountInputId }: DepositFormProps): Reac
   const currencySymbol = currency === 'USD' ? '$' : 'R$';
 
   return (
-    <section className="relative overflow-hidden rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] p-5 sm:p-6 shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-[#7963b5]/50">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+    <section className="relative overflow-hidden rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] p-4 sm:p-5 shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-[#7963b5]/50">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
         <div>
           <div className="flex items-center gap-2">
             <PlusIcon size={18} className="text-nyx-highlight shrink-0" />
@@ -198,7 +198,7 @@ export function DepositForm({ accounts, amountInputId }: DepositFormProps): Reac
       </form>
 
       {/* Quick Amount Chips */}
-      <div className="flex items-center gap-2 mt-3 pt-3 border-t border-white/[0.04]">
+      <div className="flex items-center gap-2 mt-2.5 pt-2.5 border-t border-white/[0.04]">
         <span className="text-[11px] text-nyx-muted">{t.accounts.shortcuts}:</span>
         <div className="flex flex-wrap items-center gap-1.5">
           {PRESET_AMOUNTS.map(preset => (

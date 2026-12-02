@@ -21,7 +21,7 @@ export function Footer({ className = '' }: FooterProps): React.JSX.Element {
 
   return (
     <footer
-      className={`mt-auto pt-6 pb-6 border-t border-white/[0.06] text-xs text-nyx-muted ${className}`}
+      className={`mt-auto pt-3 pb-1 border-t border-white/[0.06] text-xs text-nyx-muted ${className}`}
     >
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 text-center sm:text-left">
         <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-3">

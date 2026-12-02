@@ -57,7 +57,7 @@ export function CreditScoreCard({
   const band = getScoreBand(clamped, t);
 
   return (
-    <div className="h-full rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-5">
+    <div className="h-full rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm sm:text-base font-medium text-nyx-text">
           {t.cards.creditScoreTitle}

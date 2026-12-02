@@ -79,7 +79,7 @@ export function CreditCardSection({
     <Link
       href={routes.cards}
       aria-labelledby="credit-card-section-title"
-      className="h-full rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] hover:border-nyx-highlight/40 hover:shadow-xl hover:shadow-black/30 transition-all duration-200 p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-5 group"
+      className="h-full rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] hover:border-nyx-highlight/40 hover:shadow-xl hover:shadow-black/30 transition-all duration-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-4 group"
     >
       <div className="flex items-center justify-between gap-4">
         <h2
@@ -122,7 +122,7 @@ export function CreditCardSection({
         )}
       </div>
 
-      <div className="flex flex-col gap-3 pt-4 border-t border-white/[0.06]">
+      <div className="flex flex-col gap-2.5 pt-3 border-t border-white/[0.06]">
         <div
           className="w-full h-2.5 rounded-full bg-white/[0.08] overflow-hidden"
           role="progressbar"
