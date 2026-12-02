@@ -92,7 +92,7 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 pb-36 md:pb-8 flex flex-col gap-6 flex-1">
+      <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-8 flex flex-col gap-6 flex-1">
         {pathname !== routes.overview && (
           <div className="hidden md:flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-nyx-border/60">
             <div>
