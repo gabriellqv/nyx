@@ -1,53 +1,82 @@
 'use client';
 
 import React from 'react';
-import type { AccountResponse, TransferResponse } from '@nyx/contracts';
+import Link from 'next/link';
+import type { AccountResponse } from '@nyx/contracts';
+import { PixIcon, ReceiptIcon, TransferIcon } from '../icons';
 import { useI18n } from '../../lib/i18n';
-import { formatTotalsByCurrency } from '../../lib/money';
+import { totalsByCurrency } from '../../lib/money';
+import { MoneyDisplay } from '../money-display';
+import { routes } from './routes';
 
 interface MetricsRibbonProps {
   accounts: AccountResponse[];
-  transfers: TransferResponse[];
+  hideBalances?: boolean;
 }
 
 /**
- * High-level figures shown above every desktop page.
+ * Clean flat typography balance hero with quick actions for the desktop overview page.
  */
-export function MetricsRibbon({ accounts, transfers }: MetricsRibbonProps): React.JSX.Element {
-  const { t, formatMoney } = useI18n();
+export function MetricsRibbon({
+  accounts,
+  hideBalances = false,
+}: MetricsRibbonProps): React.JSX.Element {
+  const { t } = useI18n();
+  const totals = totalsByCurrency(accounts);
 
   return (
-    <section className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-      <div className="p-4 rounded bg-nyx-card border border-nyx-border">
-        <div className="text-[13px] text-nyx-muted">{t.metrics.totalLiquidity}</div>
-        <div className="text-xl sm:text-2xl font-semibold text-nyx-text mt-1 tabular-nums">
-          {formatTotalsByCurrency(accounts, formatMoney)}
+    <section className="hidden md:flex items-end justify-between gap-6 flex-wrap pb-4 border-b border-white/[0.07]">
+      <h1 className="sr-only">{t.header.overviewTitle}</h1>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs font-medium text-nyx-muted">{t.metrics.totalLiquidity}</span>
+
+        <div className="text-3xl sm:text-4xl font-semibold text-white tracking-tight tabular-nums font-sans flex items-baseline flex-wrap gap-x-3 gap-y-1">
+          {hideBalances ? (
+            <span className="tracking-widest text-nyx-muted select-none">••••••</span>
+          ) : totals.length > 0 ? (
+            totals.map(({ currency, total }, idx) => (
+              <React.Fragment key={currency}>
+                {idx > 0 && <span className="text-nyx-muted text-lg select-none">·</span>}
+                <MoneyDisplay
+                  value={total}
+                  currency={currency}
+                  symbolClassName="text-xl sm:text-2xl text-nyx-muted font-medium"
+                />
+              </React.Fragment>
+            ))
+          ) : (
+            <MoneyDisplay
+              value="0"
+              currency="BRL"
+              symbolClassName="text-xl sm:text-2xl text-nyx-muted font-medium"
+            />
+          )}
         </div>
-        <div className="text-xs text-[#4ade80] mt-1">{t.metrics.auditedInCents}</div>
       </div>
 
-      <div className="p-4 rounded bg-nyx-card border border-nyx-border">
-        <div className="text-[13px] text-nyx-muted">{t.metrics.activeAccounts}</div>
-        <div className="text-xl sm:text-2xl font-semibold text-nyx-text mt-1 tabular-nums">
-          {accounts.length}
-        </div>
-        <div className="text-xs text-nyx-muted mt-1">{t.metrics.operatingSettlement}</div>
-      </div>
-
-      <div className="p-4 rounded bg-nyx-card border border-nyx-border">
-        <div className="text-[13px] text-nyx-muted">{t.metrics.settledTransfers}</div>
-        <div className="text-xl sm:text-2xl font-semibold text-nyx-text mt-1 tabular-nums">
-          {transfers.length}
-        </div>
-        <div className="text-xs text-[#4ade80] mt-1">{t.metrics.zeroVariance}</div>
-      </div>
-
-      <div className="p-4 rounded bg-nyx-card border border-nyx-border">
-        <div className="text-[13px] text-nyx-muted">{t.metrics.ledgerEquilibrium}</div>
-        <div className="text-xl sm:text-2xl font-semibold text-nyx-highlight mt-1 tabular-nums">
-          {t.metrics.equilibriumValue}
-        </div>
-        <div className="text-xs text-nyx-muted mt-1">{t.metrics.mathematicalGuarantee}</div>
+      <div className="flex items-center gap-2.5 flex-wrap">
+        <Link
+          href={routes.transfers}
+          className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-nyx-primary hover:bg-nyx-primary-hover text-white text-xs font-semibold shadow-md shadow-nyx-primary/25 border border-nyx-highlight/20 transition active:scale-[0.98]"
+        >
+          <TransferIcon size={15} />
+          <span>{t.mobile.quickActions.transfer}</span>
+        </Link>
+        <Link
+          href={routes.pix}
+          className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] hover:border-nyx-highlight/30 text-nyx-text hover:text-white text-xs font-medium transition active:scale-[0.98]"
+        >
+          <PixIcon size={15} className="text-[#32BCAD]" />
+          <span>{t.nav.pix}</span>
+        </Link>
+        <Link
+          href={routes.statement}
+          className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] hover:border-nyx-highlight/30 text-nyx-text hover:text-white text-xs font-medium transition active:scale-[0.98]"
+        >
+          <ReceiptIcon size={15} />
+          <span>{t.nav.statement}</span>
+        </Link>
       </div>
     </section>
   );

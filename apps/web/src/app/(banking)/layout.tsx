@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { QueryProvider } from '../../lib/queries';
+import { PrivacyProvider } from '../../lib/privacy';
 import { SessionProvider } from '../../lib/session/session-provider';
 import { SessionGate } from '../../components/shell/session-gate';
 
@@ -15,7 +16,9 @@ export default function BankingLayout({
   return (
     <QueryProvider>
       <SessionProvider>
-        <SessionGate>{children}</SessionGate>
+        <PrivacyProvider>
+          <SessionGate>{children}</SessionGate>
+        </PrivacyProvider>
       </SessionProvider>
     </QueryProvider>
   );

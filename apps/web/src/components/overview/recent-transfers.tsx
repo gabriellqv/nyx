@@ -2,14 +2,15 @@
 
 import React from 'react';
 import Link from 'next/link';
-import type { TransferResponse } from '@nyx/contracts';
+import type { AccountResponse, TransferResponse } from '@nyx/contracts';
 import { TransferIcon } from '../icons';
-import { StatusBadge } from '../status-badge';
 import { useI18n, type TranslationDictionary } from '../../lib/i18n';
 import { routes } from '../shell/routes';
+import { MoneyDisplay } from '../money-display';
 
 interface RecentTransfersProps {
   transfers: TransferResponse[];
+  accounts?: AccountResponse[];
   loading: boolean;
 }
 
@@ -23,64 +24,74 @@ function transferStatusLabel(status: TransferResponse['status'], t: TranslationD
 }
 
 /**
- * The latest transfers: cards on small screens, a table on larger ones.
+ * The latest transfers with institutional clarity and no developer debug clutter.
  */
-export function RecentTransfers({ transfers, loading }: RecentTransfersProps): React.JSX.Element {
-  const { t, formatMoney } = useI18n();
+export function RecentTransfers({
+  transfers,
+  accounts,
+  loading,
+}: RecentTransfersProps): React.JSX.Element {
+  const { t } = useI18n();
   const visible = transfers.slice(0, VISIBLE_TRANSFERS);
 
+  const getAccountLabel = (id: string): string => {
+    const match = accounts?.find(a => a.id === id);
+    if (match) return match.accountNumber;
+    return `Conta ••••${id.slice(-4)}`;
+  };
+
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="recent-transfers-title">
+    <section className="flex flex-col gap-3.5" aria-labelledby="recent-transfers-title">
       <div className="flex items-center justify-between">
-        <h2 id="recent-transfers-title" className="text-sm font-semibold text-nyx-text">
+        <h2 id="recent-transfers-title" className="text-sm font-semibold text-white tracking-tight">
           {t.transfers.recentTitle}
         </h2>
         <Link
           href={routes.statement}
-          className="md:hidden text-xs text-nyx-highlight font-medium hover:underline"
+          className="text-xs text-nyx-highlight hover:text-white transition font-medium"
         >
           {t.mobile.viewAll}
         </Link>
       </div>
 
+      {/* Mobile list */}
       <div className="md:hidden flex flex-col gap-2.5">
         {loading && transfers.length === 0 ? (
           <div className="flex flex-col gap-2.5 animate-pulse" aria-busy="true">
             {[1, 2, 3].map(n => (
-              <div key={n} className="h-16 rounded-2xl bg-nyx-card border border-nyx-border" />
+              <div
+                key={n}
+                className="h-16 rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.06]"
+              />
             ))}
           </div>
         ) : transfers.length === 0 ? (
-          <div className="p-6 rounded-2xl bg-nyx-card border border-nyx-border text-center text-xs text-nyx-muted">
+          <div className="p-6 rounded-2xl bg-[#121324]/60 border border-dashed border-white/[0.08] text-center text-xs text-nyx-muted">
             {t.transfers.emptyText}
           </div>
         ) : (
           visible.map(transfer => (
             <div
               key={transfer.id}
-              className="p-3.5 rounded-2xl bg-nyx-card border border-nyx-border flex items-center justify-between gap-3 hover:border-nyx-highlight/30 transition"
+              className="p-3.5 rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] flex items-center justify-between gap-3 transition"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-nyx-sidebar border border-nyx-border flex items-center justify-center shrink-0 text-nyx-highlight">
+                <div className="w-9 h-9 rounded-xl bg-nyx-sidebar border border-white/[0.06] flex items-center justify-center shrink-0 text-nyx-highlight">
                   <TransferIcon size={16} />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-nyx-text truncate">
+                  <div className="text-xs font-semibold text-white truncate">
                     {transfer.description || t.statement.atomicTransferFallback}
                   </div>
                   <div className="text-[11px] text-nyx-muted mt-0.5 truncate font-mono">
-                    {new Date(transfer.createdAt).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}{' '}
-                    • {t.statement.accountPrefix} {transfer.sourceAccountId.slice(0, 6)}...
+                    {getAccountLabel(transfer.sourceAccountId)}
                   </div>
                 </div>
               </div>
 
               <div className="text-right shrink-0">
-                <div className="text-xs font-semibold text-nyx-text font-mono tabular-nums">
-                  {formatMoney(transfer.amount, transfer.currency)}
+                <div className="text-xs font-semibold text-white tabular-nums">
+                  <MoneyDisplay value={transfer.amount} currency={transfer.currency} />
                 </div>
                 <div className="mt-0.5">
                   <span
@@ -99,13 +110,14 @@ export function RecentTransfers({ transfers, loading }: RecentTransfersProps): R
         )}
       </div>
 
-      <div className="hidden md:block rounded-xl bg-nyx-card border border-nyx-border overflow-x-auto">
+      {/* Desktop table */}
+      <div className="hidden md:block rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] overflow-hidden shadow-sm">
         {loading && transfers.length === 0 ? (
           <div className="p-4 flex flex-col gap-3 animate-pulse" aria-busy="true">
             {[1, 2, 3, 4].map(n => (
               <div
                 key={n}
-                className="flex items-center justify-between py-2 border-b border-nyx-border/30 last:border-0"
+                className="flex items-center justify-between py-2 border-b border-white/[0.04] last:border-0"
               >
                 <div className="flex flex-col gap-1">
                   <div className="h-3.5 w-36 bg-nyx-sidebar rounded" />
@@ -114,7 +126,6 @@ export function RecentTransfers({ transfers, loading }: RecentTransfersProps): R
                 <div className="h-3 w-28 bg-nyx-sidebar rounded" />
                 <div className="h-3 w-28 bg-nyx-sidebar rounded" />
                 <div className="h-4 w-20 bg-nyx-sidebar rounded" />
-                <div className="h-5 w-16 bg-nyx-sidebar rounded-full" />
               </div>
             ))}
           </div>
@@ -124,64 +135,62 @@ export function RecentTransfers({ transfers, loading }: RecentTransfersProps): R
             <span>{t.transfers.emptyText}</span>
           </div>
         ) : (
-          <>
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-nyx-border bg-nyx-sidebar/60 text-nyx-muted">
-                  <th className="py-2.5 px-3 font-medium">{t.transfers.thTransaction}</th>
-                  <th className="py-2.5 px-3 font-medium">{t.transfers.thDebit}</th>
-                  <th className="py-2.5 px-3 font-medium">{t.transfers.thCredit}</th>
-                  <th className="py-2.5 px-3 font-medium text-right">{t.transfers.thAmount}</th>
-                  <th className="py-2.5 px-3 font-medium text-center">{t.transfers.thFee}</th>
-                  <th className="py-2.5 px-3 font-medium text-right">{t.transfers.thStatus}</th>
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-white/[0.06] bg-[#121324]/60 text-nyx-muted font-mono uppercase tracking-wider text-[11px]">
+                <th className="py-3 px-4 font-medium">{t.transfers.thTransaction}</th>
+                <th className="py-3 px-4 font-medium">{t.transfers.thDebit}</th>
+                <th className="py-3 px-4 font-medium">{t.transfers.thCredit}</th>
+                <th className="py-3 px-4 font-medium text-right">{t.transfers.thAmount}</th>
+                <th className="py-3 px-4 font-medium text-right">{t.transfers.thStatus}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/[0.04]">
+              {visible.map(transfer => (
+                <tr key={transfer.id} className="hover:bg-white/[0.02] transition-colors">
+                  <td className="py-3 px-4">
+                    <div className="font-medium text-white">
+                      {transfer.description || t.statement.atomicTransferFallback}
+                    </div>
+                    <div className="text-[11px] text-nyx-muted font-mono mt-0.5">
+                      {new Date(transfer.createdAt).toLocaleDateString([], {
+                        day: '2-digit',
+                        month: 'short',
+                      })}{' '}
+                      •{' '}
+                      {new Date(transfer.createdAt).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </div>
+                  </td>
+                  <td className="py-3 px-4 font-mono text-xs text-nyx-muted">
+                    <span>{getAccountLabel(transfer.sourceAccountId)}</span>
+                  </td>
+                  <td className="py-3 px-4 font-mono text-xs text-nyx-muted">
+                    <span>{getAccountLabel(transfer.destinationAccountId)}</span>
+                  </td>
+                  <td className="py-3 px-4 text-right font-semibold text-white tabular-nums text-xs">
+                    <MoneyDisplay value={transfer.amount} currency={transfer.currency} />
+                  </td>
+                  <td className="py-3 px-4 text-right">
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                        transfer.status === 'posted'
+                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                          : 'bg-amber-500/10 text-amber-300 border border-amber-500/20'
+                      }`}
+                    >
+                      {transfer.status === 'posted' && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                      )}
+                      <span>{transferStatusLabel(transfer.status, t)}</span>
+                    </span>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-nyx-border/40">
-                {visible.map(transfer => (
-                  <tr key={transfer.id} className="hover:bg-nyx-sidebar/30 transition">
-                    <td className="py-2.5 px-3 font-medium text-nyx-text">
-                      <div>{transfer.description || t.statement.atomicTransferFallback}</div>
-                      <code className="text-[11px] text-nyx-muted block">
-                        {transfer.id.slice(0, 16)}...
-                      </code>
-                    </td>
-                    <td className="py-2.5 px-3 text-nyx-muted">
-                      <span className="text-[#f87171] mr-1">-</span>
-                      <span>{transfer.sourceAccountId.slice(0, 12)}...</span>
-                    </td>
-                    <td className="py-2.5 px-3 text-nyx-muted">
-                      <span className="text-[#4ade80] mr-1">+</span>
-                      <span>{transfer.destinationAccountId.slice(0, 12)}...</span>
-                    </td>
-                    <td className="py-2.5 px-3 text-right font-semibold text-nyx-text tabular-nums">
-                      {formatMoney(transfer.amount, transfer.currency)}
-                    </td>
-                    <td className="py-2.5 px-3 text-center">
-                      <span className="px-1.5 py-0.5 rounded text-[11px] bg-[#142328] text-[#4ade80] border border-[#224840]">
-                        {t.transfers.feeFree}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 text-right">
-                      <StatusBadge
-                        status={transfer.status === 'posted' ? 'settled' : 'pending'}
-                        label={transferStatusLabel(transfer.status, t)}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {transfers.length > VISIBLE_TRANSFERS && (
-              <div className="p-2.5 bg-nyx-sidebar/40 border-t border-nyx-border/40 text-center">
-                <Link
-                  href={routes.statement}
-                  className="text-xs text-nyx-highlight hover:underline font-medium"
-                >
-                  {t.mobile.viewAll}
-                </Link>
-              </div>
-            )}
-          </>
+              ))}
+            </tbody>
+          </table>
         )}
       </div>
     </section>

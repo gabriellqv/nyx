@@ -12,21 +12,11 @@ const plusJakartaSans = localFont({
   weight: '200 800',
 });
 
-const spaceMono = localFont({
-  src: [
-    {
-      path: '../../node_modules/@fontsource/space-mono/files/space-mono-latin-400-normal.woff2',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: '../../node_modules/@fontsource/space-mono/files/space-mono-latin-700-normal.woff2',
-      weight: '700',
-      style: 'normal',
-    },
-  ],
+const jetbrainsMono = localFont({
+  src: '../../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2',
   variable: '--font-mono',
   display: 'swap',
+  weight: '100 800',
 });
 
 export const metadata: Metadata = {
@@ -44,7 +34,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>): React.JSX.Element {
   return (
-    <html lang="en" className={`${plusJakartaSans.variable} ${spaceMono.variable}`}>
+    <html lang="en" className={`${plusJakartaSans.variable} ${jetbrainsMono.variable}`}>
       <body className="font-sans antialiased">
         <I18nProvider>{children}</I18nProvider>
       </body>

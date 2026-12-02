@@ -66,6 +66,8 @@ export interface TranslationDictionary {
     outboxTitle: string;
     subtitle: string;
     refreshTitle: string;
+    hideSensitiveData: string;
+    showSensitiveData: string;
   };
   metrics: {
     totalLiquidity: string;
@@ -77,6 +79,8 @@ export interface TranslationDictionary {
     ledgerEquilibrium: string;
     equilibriumValue: string;
     mathematicalGuarantee: string;
+    hideBalance: string;
+    showBalance: string;
   };
   accounts: {
     registryTitle: string;
@@ -88,10 +92,31 @@ export interface TranslationDictionary {
     currencyType: (currency: string, type: string) => string;
     auditLedger: string;
     depositSectionTitle: string;
+    depositSubtitle: string;
     targetAccountLabel: string;
     depositAmountLabel: string;
+    depositAmountWithCurrency: (currency: string) => string;
     depositButton: string;
     depositing: string;
+    copyAccountNumber: string;
+    copyLedgerId: string;
+    copied: string;
+    viewCards: string;
+    viewLedger: string;
+    searchPlaceholder: string;
+    categoryChecking: string;
+    categorySettlement: string;
+    categorySavings: string;
+    categoryInternal: string;
+    thCategory: string;
+    thCurrency: string;
+    thStatus: string;
+    thLedgerId: string;
+    thIntegrity: string;
+    viewCardsLabel: string;
+    viewLedgerLabel: string;
+    instantSettlement: string;
+    shortcuts: string;
   };
   cards: {
     title: string;
@@ -106,6 +131,7 @@ export interface TranslationDictionary {
     unfreezeCard: string;
     cancelCard: string;
     cancelCardConfirm: string;
+    keepCard: string;
     adjustLimit: string;
     viewDetails: string;
     hideDetails: string;
@@ -115,6 +141,17 @@ export interface TranslationDictionary {
     dailyLimit: string;
     availableSpend: string;
     spentToday: string;
+    creditLimitTitle: string;
+    creditLimitUsed: string;
+    creditLimitAvailable: string;
+    creditScoreTitle: string;
+    creditScoreLow: string;
+    creditScoreRegular: string;
+    creditScoreGood: string;
+    creditScoreExcellent: string;
+    creditCardSectionTitle: string;
+    currentInvoice: string;
+    availableLimitPrefix: string;
     cardHolder: string;
     expiryDate: string;
     cvv: string;
@@ -259,6 +296,7 @@ export interface TranslationDictionary {
     reconciliationDiscrepancy: (acc: string) => string;
     reconciliationError: (err: string) => string;
     invalidAmount: string;
+    requiredField: string;
     genericFailure: string;
   };
   notFound: {

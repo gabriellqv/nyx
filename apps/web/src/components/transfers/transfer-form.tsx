@@ -2,10 +2,14 @@
 
 import React, { useId, useMemo, useState } from 'react';
 import { useI18n } from '../../lib/i18n';
+import { usePrivacy } from '../../lib/privacy';
 import { describeError, newIdempotencyKey } from '../../lib/api';
 import { parseMajorAmountToMinorUnits } from '../../lib/money';
 import { useAccounts, useCreateTransfer } from '../../lib/queries';
 import { useNotice } from '../shell/notice';
+import { AccountSelect } from '../account-select';
+import { FieldError } from '../field-error';
+import { ChevronDownIcon, ChevronUpIcon } from '../icons';
 
 const AMOUNT_PRESETS = ['10.00', '50.00', '100.00', '250.00'];
 
@@ -14,6 +18,7 @@ const AMOUNT_PRESETS = ['10.00', '50.00', '100.00', '250.00'];
  */
 export function TransferForm(): React.JSX.Element {
   const { t, formatMoney } = useI18n();
+  const { hideSensitiveData } = usePrivacy();
   const { showNotice, clearNotice } = useNotice();
   const { data: accounts = [] } = useAccounts();
   const createTransfer = useCreateTransfer();
@@ -26,6 +31,7 @@ export function TransferForm(): React.JSX.Element {
   const [selectedSourceId, setSelectedSourceId] = useState('');
   const [selectedDestinationId, setSelectedDestinationId] = useState('');
   const [amount, setAmount] = useState('');
+  const [amountError, setAmountError] = useState<string | null>(null);
   const [description, setDescription] = useState('');
   const [nonce, setNonce] = useState(0);
 
@@ -54,10 +60,13 @@ export function TransferForm(): React.JSX.Element {
 
     const amountMinor = parseMajorAmountToMinorUnits(amount, currency);
     if (!amountMinor) {
-      showNotice({ type: 'error', message: t.notices.invalidAmount });
+      const errorMessage = amount.trim() ? t.notices.invalidAmount : t.notices.requiredField;
+      setAmountError(errorMessage);
+      showNotice({ type: 'error', message: errorMessage });
       return;
     }
 
+    setAmountError(null);
     clearNotice();
     try {
       await createTransfer.mutateAsync({
@@ -85,12 +94,9 @@ export function TransferForm(): React.JSX.Element {
     }
   };
 
-  const selectClass =
-    'w-full h-9 px-2.5 rounded bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text focus:outline-none focus:border-nyx-highlight';
-
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-      <div className="p-5 rounded bg-nyx-card border border-nyx-border flex flex-col gap-4">
+      <div className="p-5 rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] flex flex-col gap-4">
         <div>
           <h2 id="transfer-form-title" className="text-base font-semibold text-nyx-text">
             {t.transfers.terminalTitle}
@@ -100,65 +106,108 @@ export function TransferForm(): React.JSX.Element {
 
         <form
           onSubmit={handleSubmit}
+          noValidate
           className="flex flex-col gap-4"
           aria-labelledby="transfer-form-title"
         >
           <div>
-            <label htmlFor={sourceSelectId} className="block text-xs text-nyx-muted mb-1">
+            <label
+              htmlFor={sourceSelectId}
+              className="block text-xs font-medium text-nyx-muted mb-1.5"
+            >
               {t.transfers.originLabel}
             </label>
-            <select
+            <AccountSelect
               id={sourceSelectId}
               value={sourceAccountId}
-              onChange={event => setSelectedSourceId(event.target.value)}
-              className={selectClass}
-            >
-              {accounts.map(account => (
-                <option key={account.id} value={account.id}>
-                  {account.accountNumber} ({formatMoney(account.balance, account.currency)})
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedSourceId}
+              accounts={accounts}
+            />
           </div>
 
           <div>
-            <label htmlFor={destinationSelectId} className="block text-xs text-nyx-muted mb-1">
+            <label
+              htmlFor={destinationSelectId}
+              className="block text-xs font-medium text-nyx-muted mb-1.5"
+            >
               {t.transfers.destinationLabel}
             </label>
-            <select
+            <AccountSelect
               id={destinationSelectId}
               value={destinationAccountId}
-              onChange={event => setSelectedDestinationId(event.target.value)}
-              className={selectClass}
-            >
-              {accounts.map(account => (
-                <option key={account.id} value={account.id}>
-                  {account.accountNumber} ({formatMoney(account.balance, account.currency)})
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedDestinationId}
+              accounts={accounts}
+            />
           </div>
 
           <div>
-            <label htmlFor={amountInputId} className="block text-xs text-nyx-muted mb-1">
-              {t.transfers.amountLabel}
-            </label>
-            <input
-              id={amountInputId}
-              type="number"
-              step="0.01"
-              min="0.01"
-              value={amount}
-              onChange={event => setAmount(event.target.value)}
-              className="w-full h-9 px-2.5 rounded bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text tabular-nums focus:outline-none focus:border-nyx-highlight"
-            />
-            <div className="flex gap-2 mt-2">
+            <div className="flex items-center justify-between mb-1.5">
+              <label htmlFor={amountInputId} className="block text-xs font-medium text-nyx-muted">
+                {t.transfers.amountLabel}
+              </label>
+              <span className="text-[11px] text-nyx-muted font-mono">{currency}</span>
+            </div>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-sans font-medium text-nyx-muted select-none">
+                {currency === 'BRL' ? 'R$' : '$'}
+              </span>
+              <input
+                id={amountInputId}
+                type="number"
+                step="0.01"
+                min="0.01"
+                placeholder="0,00"
+                value={amount}
+                onChange={event => {
+                  setAmount(event.target.value);
+                  if (amountError) setAmountError(null);
+                }}
+                aria-invalid={Boolean(amountError)}
+                className={`w-full h-10 pl-9 pr-8 rounded-xl bg-[#121324] border text-xs text-white tabular-nums font-sans focus:outline-none transition ${
+                  amountError
+                    ? 'border-rose-500/70 focus:border-rose-400'
+                    : 'border-white/[0.08] focus:border-nyx-highlight'
+                }`}
+              />
+              <div className="absolute right-1 top-1/2 -translate-y-1/2 flex flex-col -space-y-0.5">
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => {
+                    const current = parseFloat(amount || '0');
+                    setAmount((current + 10).toFixed(2));
+                  }}
+                  className="p-1 hover:text-white text-nyx-muted hover:bg-white/[0.06] rounded transition active:scale-95"
+                  title="Aumentar valor"
+                  aria-label="Aumentar valor"
+                >
+                  <ChevronUpIcon size={12} />
+                </button>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => {
+                    const current = parseFloat(amount || '0');
+                    if (current > 0) {
+                      setAmount(Math.max(0, current - 10).toFixed(2));
+                    }
+                  }}
+                  className="p-1 hover:text-white text-nyx-muted hover:bg-white/[0.06] rounded transition active:scale-95"
+                  title="Diminuir valor"
+                  aria-label="Diminuir valor"
+                >
+                  <ChevronDownIcon size={12} />
+                </button>
+              </div>
+            </div>
+            <FieldError message={amountError} />
+            <div className="flex flex-wrap gap-2 mt-2.5">
               {AMOUNT_PRESETS.map(preset => (
                 <button
                   key={preset}
                   type="button"
                   onClick={() => setAmount(preset)}
-                  className="px-2 py-1 rounded bg-nyx-sidebar border border-nyx-border text-[11px] text-nyx-muted hover:text-nyx-text transition"
+                  className="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] hover:border-nyx-highlight/30 text-xs font-sans tabular-nums text-nyx-text transition active:scale-95"
                 >
                   {formatMoney(parseMajorAmountToMinorUnits(preset, currency) ?? '0', currency)}
                 </button>
@@ -167,7 +216,10 @@ export function TransferForm(): React.JSX.Element {
           </div>
 
           <div>
-            <label htmlFor={descriptionInputId} className="block text-xs text-nyx-muted mb-1">
+            <label
+              htmlFor={descriptionInputId}
+              className="block text-xs font-medium text-nyx-muted mb-1.5"
+            >
               {t.transfers.descriptionLabel}
             </label>
             <input
@@ -176,7 +228,7 @@ export function TransferForm(): React.JSX.Element {
               maxLength={255}
               value={description}
               onChange={event => setDescription(event.target.value)}
-              className="w-full h-9 px-2.5 rounded bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text focus:outline-none focus:border-nyx-highlight"
+              className="w-full h-10 px-3 rounded-xl bg-[#121324] border border-white/[0.08] text-xs text-white focus:outline-none focus:border-nyx-highlight transition"
             />
           </div>
 
@@ -201,7 +253,11 @@ export function TransferForm(): React.JSX.Element {
             <div>
               <div className="text-xs font-semibold text-[#f87171]">{t.transfers.debitTitle}</div>
               <div className="text-xs text-nyx-text mt-0.5">
-                {sourceAccount ? sourceAccount.accountNumber : t.transfers.originLabel}
+                {sourceAccount
+                  ? hideSensitiveData
+                    ? `••••${sourceAccount.accountNumber.slice(-4)}`
+                    : sourceAccount.accountNumber
+                  : t.transfers.originLabel}
               </div>
               <div className="text-[11px] text-nyx-muted">{t.transfers.debitLeg}</div>
             </div>
@@ -218,7 +274,9 @@ export function TransferForm(): React.JSX.Element {
               <div className="text-xs font-semibold text-[#4ade80]">{t.transfers.creditTitle}</div>
               <div className="text-xs text-nyx-text mt-0.5">
                 {destinationAccount
-                  ? destinationAccount.accountNumber
+                  ? hideSensitiveData
+                    ? `••••${destinationAccount.accountNumber.slice(-4)}`
+                    : destinationAccount.accountNumber
                   : t.transfers.destinationLabel}
               </div>
               <div className="text-[11px] text-nyx-muted">{t.transfers.creditLeg}</div>

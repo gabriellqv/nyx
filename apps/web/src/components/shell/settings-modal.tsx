@@ -2,38 +2,66 @@
 
 import React, { useEffect } from 'react';
 import Link from 'next/link';
-import { AuditIcon, CloseIcon, OutboxIcon, SettingsIcon } from '../icons';
+import { AuditIcon, CloseIcon, OutboxIcon, RefreshIcon, SettingsIcon } from '../icons';
 import { LanguageSwitch } from '../language-switch';
 import { useI18n } from '../../lib/i18n';
+import { usePrivacy } from '../../lib/privacy';
 import { useSession } from '../../lib/session/session-provider';
 import { routes } from './routes';
 
 interface SettingsModalProps {
   onClose: () => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
+  onSignOut?: () => void;
 }
 
-export function SettingsModal({ onClose }: SettingsModalProps): React.JSX.Element {
+export function SettingsModal({
+  onClose,
+  onRefresh,
+  isRefreshing = false,
+  onSignOut,
+}: SettingsModalProps): React.JSX.Element {
   const { t } = useI18n();
   const { user, isAdmin } = useSession();
+  const { hideSensitiveData } = usePrivacy();
 
   useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const previousHtmlOverflow = html.style.overflow;
+    const previousBodyOverflow = body.style.overflow;
+    const previousBodyPaddingRight = body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - html.clientWidth;
+
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) {
+      body.style.paddingRight = `${scrollbarWidth}px`;
+    }
+
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      html.style.overflow = previousHtmlOverflow;
+      body.style.overflow = previousBodyOverflow;
+      body.style.paddingRight = previousBodyPaddingRight;
+    };
   }, [onClose]);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 overscroll-none"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"
-        className="w-full max-w-md rounded-xl bg-nyx-card border border-nyx-border shadow-2xl p-6 flex flex-col gap-5 text-nyx-text"
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-xl bg-nyx-card border border-nyx-border shadow-2xl p-6 flex flex-col gap-5 text-nyx-text"
         onClick={event => event.stopPropagation()}
       >
         <div className="flex items-start justify-between">
@@ -69,6 +97,24 @@ export function SettingsModal({ onClose }: SettingsModalProps): React.JSX.Elemen
           <LanguageSwitch />
         </div>
 
+        {onRefresh && (
+          <div className="md:hidden p-4 rounded-lg bg-nyx-sidebar/60 border border-nyx-border/80 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-nyx-text">{t.header.refreshTitle}</div>
+            </div>
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isRefreshing}
+              className="p-2 rounded-lg bg-nyx-card border border-nyx-border text-nyx-muted hover:text-nyx-text transition active:scale-[0.98] disabled:opacity-50 shrink-0"
+              title={t.header.refreshTitle}
+              aria-label={t.header.refreshTitle}
+            >
+              <RefreshIcon size={15} className={isRefreshing ? 'animate-spin' : ''} />
+            </button>
+          </div>
+        )}
+
         <div className="p-4 rounded-lg bg-nyx-sidebar/60 border border-nyx-border/80 flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-nyx-text">
@@ -81,7 +127,9 @@ export function SettingsModal({ onClose }: SettingsModalProps): React.JSX.Elemen
           </div>
           <div className="flex items-center justify-between text-xs pt-1 border-t border-nyx-border/40 font-mono">
             <span className="text-nyx-muted">{t.settings.operatorEmailLabel}</span>
-            <span className="text-nyx-text font-medium">{user?.email ?? '-'}</span>
+            <span className="text-nyx-text font-medium">
+              {hideSensitiveData ? '••••••••' : (user?.email ?? '-')}
+            </span>
           </div>
           <div className="flex items-center justify-between text-xs font-mono">
             <span className="text-nyx-muted">{t.settings.operatorRoleLabel}</span>
@@ -117,7 +165,22 @@ export function SettingsModal({ onClose }: SettingsModalProps): React.JSX.Elemen
           </div>
         )}
 
-        <div className="flex justify-end pt-1">
+        <div className="flex items-center justify-between gap-3 pt-2 border-t border-nyx-border/50">
+          {onSignOut ? (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onSignOut();
+              }}
+              className="px-4 py-2 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/25 transition active:scale-[0.98]"
+            >
+              {t.auth.signOut}
+            </button>
+          ) : (
+            <span />
+          )}
+
           <button
             type="button"
             onClick={onClose}

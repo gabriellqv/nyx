@@ -9,6 +9,8 @@ export interface StatementFilters {
 
 export const queryKeys = {
   accounts: () => ['accounts'] as const,
+  cards: () => ['cards'] as const,
+  cardTransactions: (cardId: string) => ['cards', cardId, 'transactions'] as const,
   transfers: () => ['transfers'] as const,
   statements: () => ['statement'] as const,
   statement: (accountId: string, filters: StatementFilters) =>

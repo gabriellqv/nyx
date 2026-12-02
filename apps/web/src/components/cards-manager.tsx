@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   AccountResponse,
+  CardCredentialsResponse,
   CardResponse,
   CardStatus,
   CardTransactionResponse,
@@ -10,9 +11,13 @@ import type {
   MerchantCategory,
 } from '@nyx/contracts';
 import { useI18n } from '../lib/i18n';
+import { usePrivacy } from '../lib/privacy';
+import { useNotice } from './shell/notice';
 import { readApiError, type ApiFetch } from '../lib/api';
 import { parseMajorAmountToMinorUnits } from '../lib/money';
 import { NyxLogo } from './nyx-logo';
+import { AccountSelect } from './account-select';
+import { FieldError } from './field-error';
 import {
   AlertIcon,
   CheckIcon,
@@ -66,6 +71,7 @@ export function CardsManager({
   isAdmin = false,
 }: CardsManagerProps): React.JSX.Element {
   const { t, formatMoney } = useI18n();
+  const { hideSensitiveData, setHideSensitiveData } = usePrivacy();
 
   const [cards, setCards] = useState<CardResponse[]>([]);
   const [loadingCards, setLoadingCards] = useState(true);
@@ -73,18 +79,23 @@ export function CardsManager({
   const [transactions, setTransactions] = useState<CardTransactionResponse[]>([]);
   const [issuedCredentials, setIssuedCredentials] = useState<Record<string, IssuedCredentials>>({});
   const [showSensitiveData, setShowSensitiveData] = useState(false);
+  const [loadingCredentials, setLoadingCredentials] = useState(false);
   const [isCardFlipped, setIsCardFlipped] = useState(false);
+  const { showNotice } = useNotice();
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [notice, setNotice] = useState<{ type: 'ok' | 'error'; message: string } | null>(null);
 
   const [isNewCardModalOpen, setIsNewCardModalOpen] = useState(false);
   const [isAdjustLimitModalOpen, setIsAdjustLimitModalOpen] = useState(false);
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [selectedAccountId, setSelectedAccountId] = useState('');
   const [newCardType, setNewCardType] = useState<'virtual' | 'physical'>('virtual');
   const [newCardLimit, setNewCardLimit] = useState('1000');
   const [newCardHolder, setNewCardHolder] = useState('');
+  const [newCardHolderError, setNewCardHolderError] = useState<string | null>(null);
+  const [newCardLimitError, setNewCardLimitError] = useState<string | null>(null);
   const [adjustedLimitInput, setAdjustedLimitInput] = useState('');
+  const [adjustedLimitError, setAdjustedLimitError] = useState<string | null>(null);
 
   const activeAccounts = useMemo(
     () => accounts.filter(account => account.status === 'active'),
@@ -103,7 +114,7 @@ export function CardsManager({
     try {
       const response = await apiFetch('/cards');
       if (!response.ok) {
-        setNotice({ type: 'error', message: t.cards.loadFailed });
+        showNotice({ type: 'error', message: t.cards.loadFailed });
         return;
       }
       const data: CardResponse[] = await response.json();
@@ -112,7 +123,7 @@ export function CardsManager({
         data.some(card => card.id === current) ? current : (data[0]?.id ?? ''),
       );
     } catch {
-      setNotice({ type: 'error', message: t.cards.loadFailed });
+      showNotice({ type: 'error', message: t.cards.loadFailed });
     } finally {
       setLoadingCards(false);
     }
@@ -190,10 +201,8 @@ export function CardsManager({
 
   const updateStatus = async (status: CardStatus): Promise<void> => {
     if (!activeCard) return;
-    if (status === 'cancelled' && !window.confirm(t.cards.cancelCardConfirm)) return;
 
     setIsSubmitting(true);
-    setNotice(null);
     try {
       const response = await apiFetch(`/cards/${activeCard.id}/status`, {
         method: 'PATCH',
@@ -204,17 +213,19 @@ export function CardsManager({
         throw new Error(await readApiError(response, t.notices.genericFailure));
       }
       replaceCard(await response.json());
-      setNotice({ type: 'ok', message: t.cards.statusUpdated });
+      showNotice({ type: 'ok', message: t.cards.statusUpdated });
     } catch (error) {
-      setNotice({ type: 'error', message: t.cards.actionFailed((error as Error).message) });
+      showNotice({ type: 'error', message: t.cards.actionFailed((error as Error).message) });
     } finally {
       setIsSubmitting(false);
+      setIsCancelModalOpen(false);
     }
   };
 
   const handleOpenAdjustLimit = (): void => {
     if (!activeCard) return;
     setAdjustedLimitInput((Number(activeCard.dailyLimit) / 100).toFixed(2));
+    setAdjustedLimitError(null);
     setIsAdjustLimitModalOpen(true);
   };
 
@@ -223,12 +234,16 @@ export function CardsManager({
     if (!activeCard) return;
     const dailyLimitMinor = parseMajorAmountToMinorUnits(adjustedLimitInput, currency);
     if (!dailyLimitMinor) {
-      setNotice({ type: 'error', message: t.notices.invalidAmount });
+      const errorMessage = adjustedLimitInput.trim()
+        ? t.notices.invalidAmount
+        : t.notices.requiredField;
+      setAdjustedLimitError(errorMessage);
+      showNotice({ type: 'error', message: errorMessage });
       return;
     }
+    setAdjustedLimitError(null);
 
     setIsSubmitting(true);
-    setNotice(null);
     try {
       const response = await apiFetch(`/cards/${activeCard.id}/limit`, {
         method: 'PATCH',
@@ -240,9 +255,9 @@ export function CardsManager({
       }
       replaceCard(await response.json());
       setIsAdjustLimitModalOpen(false);
-      setNotice({ type: 'ok', message: t.cards.limitUpdated });
+      showNotice({ type: 'ok', message: t.cards.limitUpdated });
     } catch (error) {
-      setNotice({ type: 'error', message: t.cards.actionFailed((error as Error).message) });
+      showNotice({ type: 'error', message: t.cards.actionFailed((error as Error).message) });
     } finally {
       setIsSubmitting(false);
     }
@@ -252,14 +267,37 @@ export function CardsManager({
     event.preventDefault();
     const account = activeAccounts.find(item => item.id === selectedAccountId);
     if (!account) return;
+
+    let hasError = false;
+    if (!newCardHolder.trim()) {
+      setNewCardHolderError(t.notices.requiredField);
+      hasError = true;
+    } else {
+      setNewCardHolderError(null);
+    }
+
     const dailyLimitMinor = parseMajorAmountToMinorUnits(newCardLimit, account.currency);
     if (!dailyLimitMinor) {
-      setNotice({ type: 'error', message: t.notices.invalidAmount });
+      const errorMessage = newCardLimit.trim() ? t.notices.invalidAmount : t.notices.requiredField;
+      setNewCardLimitError(errorMessage);
+      hasError = true;
+    } else {
+      setNewCardLimitError(null);
+    }
+
+    if (hasError || !dailyLimitMinor) {
+      showNotice({
+        type: 'error',
+        message: !newCardHolder.trim()
+          ? t.notices.requiredField
+          : newCardLimit.trim()
+            ? t.notices.invalidAmount
+            : t.notices.requiredField,
+      });
       return;
     }
 
     setIsSubmitting(true);
-    setNotice(null);
     try {
       const response = await apiFetch('/cards', {
         method: 'POST',
@@ -284,12 +322,12 @@ export function CardsManager({
       setIsCardFlipped(false);
       setIsNewCardModalOpen(false);
       setNewCardHolder('');
-      setNotice({
+      showNotice({
         type: 'ok',
         message: `${t.cards.cardIssued} ${t.cards.issuedCredentialsNotice}`,
       });
     } catch (error) {
-      setNotice({ type: 'error', message: t.cards.actionFailed((error as Error).message) });
+      showNotice({ type: 'error', message: t.cards.actionFailed((error as Error).message) });
     } finally {
       setIsSubmitting(false);
     }
@@ -299,15 +337,47 @@ export function CardsManager({
     if (!credentials) return;
     void navigator.clipboard.writeText(credentials.cardNumber);
     setCopyFeedback(t.cards.copyFeedback);
+    showNotice({ type: 'ok', message: t.cards.copyFeedback });
     setTimeout(() => setCopyFeedback(null), 2500);
   };
 
-  const statusLabel = (status: CardStatus): string =>
-    status === 'active'
-      ? t.cards.activeStatus
-      : status === 'blocked'
-        ? t.cards.blockedStatus
-        : t.cards.cancelledStatus;
+  const isShowingCardDetails = showSensitiveData && !hideSensitiveData && Boolean(credentials);
+
+  const handleToggleSensitiveData = async (): Promise<void> => {
+    if (!activeCard || activeCard.status === 'cancelled') return;
+
+    if (isShowingCardDetails) {
+      setShowSensitiveData(false);
+      return;
+    }
+
+    if (hideSensitiveData) {
+      setHideSensitiveData(false);
+    }
+
+    if (credentials) {
+      setShowSensitiveData(true);
+      return;
+    }
+
+    setLoadingCredentials(true);
+    try {
+      const response = await apiFetch(`/cards/${activeCard.id}/credentials`);
+      if (!response.ok) {
+        throw new Error(await readApiError(response, t.notices.genericFailure));
+      }
+      const data: CardCredentialsResponse = await response.json();
+      setIssuedCredentials(previous => ({
+        ...previous,
+        [activeCard.id]: { cardNumber: data.cardNumber, cvv: data.cvv },
+      }));
+      setShowSensitiveData(true);
+    } catch (error) {
+      showNotice({ type: 'error', message: t.cards.actionFailed((error as Error).message) });
+    } finally {
+      setLoadingCredentials(false);
+    }
+  };
 
   const blockedByBank =
     activeCard?.status === 'blocked' && activeCard.blockedBy !== 'customer' && !isAdmin;
@@ -336,30 +406,6 @@ export function CardsManager({
           <span>{t.cards.newCardButton}</span>
         </button>
       </div>
-
-      {notice && (
-        <div
-          role={notice.type === 'error' ? 'alert' : 'status'}
-          className={`p-3 rounded-lg border text-xs flex items-center justify-between gap-3 ${
-            notice.type === 'ok'
-              ? 'bg-[#142328] border-[#224840] text-[#4ade80]'
-              : 'bg-[#2d1622] border-[#5e223f] text-[#f87171]'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {notice.type === 'ok' ? <CheckIcon size={15} /> : <AlertIcon size={15} />}
-            <span>{notice.message}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            className="hover:opacity-75"
-            aria-label={t.settings.close}
-          >
-            <CloseIcon size={14} />
-          </button>
-        </div>
-      )}
 
       {loadingCards && cards.length === 0 ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-pulse">
@@ -400,6 +446,7 @@ export function CardsManager({
                   onClick={() => {
                     setSelectedCardId(card.id);
                     setIsCardFlipped(false);
+                    setShowSensitiveData(false);
                   }}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium border transition whitespace-nowrap flex items-center gap-2 active:scale-[0.98] ${
                     card.id === activeCard.id
@@ -420,7 +467,7 @@ export function CardsManager({
                     {card.type === 'virtual' ? t.cards.virtualBadge : t.cards.physicalBadge}
                   </span>
                   <span className="font-mono text-[11px] opacity-75">
-                    •••• {card.cardNumberMasked.slice(-4)}
+                    {hideSensitiveData ? '•••• ••••' : `•••• ${card.cardNumberMasked.slice(-4)}`}
                   </span>
                 </button>
               ))}
@@ -437,7 +484,7 @@ export function CardsManager({
               >
                 {/* FRONT FACE */}
                 <div
-                  className={`absolute inset-0 rounded-2xl p-6 sm:p-7 flex flex-col justify-between text-white backface-hidden shadow-2xl transition-all duration-300 ${
+                  className={`absolute inset-0 rounded-2xl p-6 sm:p-7 flex flex-col justify-between text-white backface-hidden overflow-hidden shadow-2xl transition-all duration-300 ${
                     activeCard.status === 'active'
                       ? 'border border-[#7963b5]/60 shadow-[#1f1738]'
                       : 'border border-[#523d24]/60 shadow-black/60 opacity-80'
@@ -494,19 +541,25 @@ export function CardsManager({
                     <span className="text-[11px] text-nyx-muted block tracking-wide">
                       {t.cards.availableSpend}
                     </span>
-                    <span className="text-2xl sm:text-3xl font-semibold tracking-tight text-white font-mono mt-0.5 block tabular-nums">
-                      {formatMoney(availableToday, currency)}
+                    <span className="text-2xl sm:text-3xl font-semibold tracking-tight text-white font-sans mt-0.5 block tabular-nums">
+                      {hideSensitiveData ? (
+                        <span className="tracking-widest text-nyx-muted select-none">••••••</span>
+                      ) : (
+                        formatMoney(availableToday, currency)
+                      )}
                     </span>
                   </div>
 
                   <div className="flex flex-col gap-3 z-10">
                     <div className="flex items-center justify-between">
                       <span className="font-mono text-base sm:text-lg tracking-widest text-[#e5e0f0] select-all">
-                        {showSensitiveData && credentials
-                          ? formatCardNumber(credentials.cardNumber)
-                          : `••••  ••••  ••••  ${activeCard.cardNumberMasked.slice(-4)}`}
+                        {hideSensitiveData
+                          ? '••••  ••••  ••••  ••••'
+                          : showSensitiveData && credentials
+                            ? formatCardNumber(credentials.cardNumber)
+                            : `••••  ••••  ••••  ${activeCard.cardNumberMasked.slice(-4)}`}
                       </span>
-                      {credentials && (
+                      {credentials && !hideSensitiveData && (
                         <button
                           type="button"
                           onClick={event => {
@@ -536,7 +589,7 @@ export function CardsManager({
                           {t.cards.expiryDate}
                         </span>
                         <span className="tabular-nums font-medium block leading-tight">
-                          {activeCard.expirationDate}
+                          {hideSensitiveData ? '••/••' : activeCard.expirationDate}
                         </span>
                       </div>
                       <div className="text-right shrink-0 w-[50px]">
@@ -544,7 +597,9 @@ export function CardsManager({
                           {t.cards.cvv}
                         </span>
                         <span className="tabular-nums font-medium block leading-tight">
-                          {showSensitiveData && credentials ? credentials.cvv : '•••'}
+                          {!hideSensitiveData && showSensitiveData && credentials
+                            ? credentials.cvv
+                            : '•••'}
                         </span>
                       </div>
                     </div>
@@ -588,7 +643,9 @@ export function CardsManager({
                       </div>
                       <div className="w-16 h-9 rounded bg-[#100f1d] border border-nyx-border px-2 flex items-center justify-center">
                         <span className="font-mono text-xs font-bold text-nyx-highlight tracking-widest tabular-nums">
-                          {showSensitiveData && credentials ? credentials.cvv : '•••'}
+                          {!hideSensitiveData && showSensitiveData && credentials
+                            ? credentials.cvv
+                            : '•••'}
                         </span>
                       </div>
                     </div>
@@ -613,11 +670,6 @@ export function CardsManager({
               <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs">
                 {t.cards.blockedByBankNotice}
               </div>
-            )}
-            {!credentials && (
-              <p className="text-[11px] text-nyx-muted text-center">
-                {t.cards.sensitiveDataHidden}
-              </p>
             )}
 
             {/* Quick Action Controls */}
@@ -670,15 +722,15 @@ export function CardsManager({
 
               <button
                 type="button"
-                onClick={() => setShowSensitiveData(!showSensitiveData)}
-                disabled={!credentials}
+                onClick={() => void handleToggleSensitiveData()}
+                disabled={loadingCredentials || activeCard.status === 'cancelled'}
                 className="rounded-2xl bg-[#16172a] hover:bg-[#1d1f36] border border-white/[0.04] p-3.5 flex flex-col items-center justify-center gap-2 transition-all duration-200 active:scale-95 group shadow-sm disabled:opacity-50"
               >
                 <div className="text-[#a78bfa] group-hover:scale-110 transition-all duration-200">
-                  {showSensitiveData ? <EyeOffIcon size={20} /> : <EyeIcon size={20} />}
+                  {isShowingCardDetails ? <EyeOffIcon size={20} /> : <EyeIcon size={20} />}
                 </div>
                 <span className="text-[11px] font-medium text-[#d4ceee] truncate max-w-full tracking-tight">
-                  {showSensitiveData ? t.cards.hideDetails : t.cards.viewDetails}
+                  {isShowingCardDetails ? t.cards.hideDetails : t.cards.viewDetails}
                 </span>
               </button>
 
@@ -699,7 +751,7 @@ export function CardsManager({
             {activeCard.status !== 'cancelled' && (
               <button
                 type="button"
-                onClick={() => void updateStatus('cancelled')}
+                onClick={() => setIsCancelModalOpen(true)}
                 disabled={isSubmitting}
                 className="self-center text-[11px] text-rose-400 hover:underline disabled:opacity-50"
               >
@@ -716,7 +768,7 @@ export function CardsManager({
                   {t.cards.dailyLimitControl}
                 </span>
                 <span className="font-mono text-xs text-nyx-highlight">
-                  {t.cards.percentUtilized(spendPercent.toFixed(1))}
+                  {hideSensitiveData ? '••%' : t.cards.percentUtilized(spendPercent.toFixed(1))}
                 </span>
               </div>
 
@@ -725,25 +777,33 @@ export function CardsManager({
                 role="progressbar"
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-valuenow={spendPercent}
+                aria-valuenow={hideSensitiveData ? 0 : spendPercent}
               >
                 <div
                   className="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-nyx-primary to-nyx-highlight"
-                  style={{ width: `${spendPercent}%` }}
+                  style={{ width: hideSensitiveData ? '0%' : `${spendPercent}%` }}
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
                 <div className="p-3 rounded bg-nyx-sidebar border border-nyx-border">
                   <span className="text-nyx-muted text-[11px] block">{t.cards.spentToday}</span>
-                  <span className="text-sm font-semibold text-nyx-text font-mono mt-0.5 block">
-                    {formatMoney(spentToday, currency)}
+                  <span className="text-sm font-semibold text-nyx-text font-sans mt-0.5 block tabular-nums">
+                    {hideSensitiveData ? (
+                      <span className="tracking-widest text-nyx-muted select-none">••••••</span>
+                    ) : (
+                      formatMoney(spentToday, currency)
+                    )}
                   </span>
                 </div>
                 <div className="p-3 rounded bg-nyx-sidebar border border-nyx-border">
                   <span className="text-nyx-muted text-[11px] block">{t.cards.dailyLimit}</span>
-                  <span className="text-sm font-semibold text-nyx-text font-mono mt-0.5 block">
-                    {formatMoney(activeCard.dailyLimit, currency)}
+                  <span className="text-sm font-semibold text-nyx-text font-sans mt-0.5 block tabular-nums">
+                    {hideSensitiveData ? (
+                      <span className="tracking-widest text-nyx-muted select-none">••••••</span>
+                    ) : (
+                      formatMoney(activeCard.dailyLimit, currency)
+                    )}
                   </span>
                 </div>
               </div>
@@ -791,9 +851,11 @@ export function CardsManager({
                           </span>
                         </div>
                         <div className="flex items-center gap-3 font-mono">
-                          <span className="text-nyx-muted text-[11px]">{item.percent}%</span>
+                          <span className="text-nyx-muted text-[11px]">
+                            {hideSensitiveData ? '••%' : `${item.percent}%`}
+                          </span>
                           <span className="text-nyx-text font-semibold tabular-nums">
-                            {formatMoney(item.total, currency)}
+                            {hideSensitiveData ? '••••••' : formatMoney(item.total, currency)}
                           </span>
                         </div>
                       </div>
@@ -841,12 +903,16 @@ export function CardsManager({
                       <div className="text-right shrink-0">
                         <span
                           className={`font-mono font-medium text-xs block ${
-                            transaction.status === 'approved'
-                              ? 'text-nyx-text'
-                              : 'text-nyx-muted line-through'
+                            hideSensitiveData
+                              ? 'text-nyx-muted tracking-widest select-none'
+                              : transaction.status === 'approved'
+                                ? 'text-nyx-text'
+                                : 'text-nyx-muted line-through'
                           }`}
                         >
-                          -{formatMoney(transaction.amount, transaction.currency)}
+                          {hideSensitiveData
+                            ? '••••••'
+                            : `-${formatMoney(transaction.amount, transaction.currency)}`}
                         </span>
                         <span
                           className={`text-[10px] font-mono ${
@@ -866,10 +932,6 @@ export function CardsManager({
                   ))}
                 </div>
               )}
-            </div>
-
-            <div className="text-[11px] text-nyx-muted font-mono">
-              {statusLabel(activeCard.status)} · {activeCard.cardNumberMasked}
             </div>
           </div>
         </div>
@@ -901,23 +963,20 @@ export function CardsManager({
               </button>
             </div>
 
-            <form onSubmit={handleCreateCard} className="flex flex-col gap-4">
+            <form onSubmit={handleCreateCard} noValidate className="flex flex-col gap-4">
               <div>
-                <label htmlFor="card-linked-account" className="block text-xs text-nyx-muted mb-1">
+                <label
+                  htmlFor="card-linked-account"
+                  className="block text-xs font-medium text-nyx-muted mb-1.5"
+                >
                   {t.cards.selectAccountLabel}
                 </label>
-                <select
+                <AccountSelect
                   id="card-linked-account"
                   value={selectedAccountId}
-                  onChange={event => setSelectedAccountId(event.target.value)}
-                  className="w-full h-9 px-2 rounded bg-nyx-sidebar border border-nyx-border text-xs focus:outline-none focus:border-nyx-highlight font-mono"
-                >
-                  {activeAccounts.map(account => (
-                    <option key={account.id} value={account.id}>
-                      {account.accountNumber} ({account.currency})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedAccountId}
+                  accounts={activeAccounts}
+                />
               </div>
 
               <div>
@@ -927,13 +986,21 @@ export function CardsManager({
                 <input
                   id="card-holder"
                   type="text"
-                  required
                   minLength={3}
                   maxLength={26}
                   value={newCardHolder}
-                  onChange={event => setNewCardHolder(event.target.value)}
-                  className="w-full h-9 px-3 rounded bg-nyx-sidebar border border-nyx-border text-xs focus:outline-none focus:border-nyx-highlight uppercase font-mono"
+                  onChange={event => {
+                    setNewCardHolder(event.target.value);
+                    if (newCardHolderError) setNewCardHolderError(null);
+                  }}
+                  aria-invalid={Boolean(newCardHolderError)}
+                  className={`w-full h-9 px-3 rounded bg-nyx-sidebar border text-xs focus:outline-none uppercase font-mono transition ${
+                    newCardHolderError
+                      ? 'border-rose-500/70 focus:border-rose-400'
+                      : 'border-nyx-border focus:border-nyx-highlight'
+                  }`}
                 />
+                <FieldError message={newCardHolderError} />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -960,11 +1027,19 @@ export function CardsManager({
                     id="card-limit"
                     type="text"
                     inputMode="decimal"
-                    required
                     value={newCardLimit}
-                    onChange={event => setNewCardLimit(event.target.value)}
-                    className="w-full h-9 px-3 rounded bg-nyx-sidebar border border-nyx-border text-xs focus:outline-none focus:border-nyx-highlight font-mono"
+                    onChange={event => {
+                      setNewCardLimit(event.target.value);
+                      if (newCardLimitError) setNewCardLimitError(null);
+                    }}
+                    aria-invalid={Boolean(newCardLimitError)}
+                    className={`w-full h-9 px-3 rounded bg-nyx-sidebar border text-xs focus:outline-none font-mono transition ${
+                      newCardLimitError
+                        ? 'border-rose-500/70 focus:border-rose-400'
+                        : 'border-nyx-border focus:border-nyx-highlight'
+                    }`}
                   />
+                  <FieldError message={newCardLimitError} />
                 </div>
               </div>
               <p className="text-[11px] text-nyx-muted">
@@ -1024,7 +1099,7 @@ export function CardsManager({
               </button>
             </div>
 
-            <form onSubmit={handleSaveLimit} className="flex flex-col gap-5">
+            <form onSubmit={handleSaveLimit} noValidate className="flex flex-col gap-5">
               <div>
                 <label htmlFor="adjust-limit" className="block text-xs text-nyx-muted mb-2">
                   {t.cards.newLimitLabel}
@@ -1033,11 +1108,19 @@ export function CardsManager({
                   id="adjust-limit"
                   type="text"
                   inputMode="decimal"
-                  required
                   value={adjustedLimitInput}
-                  onChange={event => setAdjustedLimitInput(event.target.value)}
-                  className="w-full h-10 px-3 rounded bg-nyx-sidebar border border-nyx-border text-base font-mono text-nyx-text focus:outline-none focus:border-nyx-highlight"
+                  onChange={event => {
+                    setAdjustedLimitInput(event.target.value);
+                    if (adjustedLimitError) setAdjustedLimitError(null);
+                  }}
+                  aria-invalid={Boolean(adjustedLimitError)}
+                  className={`w-full h-10 px-3 rounded bg-nyx-sidebar border text-base font-mono text-nyx-text focus:outline-none transition ${
+                    adjustedLimitError
+                      ? 'border-rose-500/70 focus:border-rose-400'
+                      : 'border-nyx-border focus:border-nyx-highlight'
+                  }`}
                 />
+                <FieldError message={adjustedLimitError} />
                 <p className="text-[11px] text-nyx-muted mt-2">
                   {t.cards.maxLimitHint(formatMoney(MAX_DAILY_LIMIT_MINOR_UNITS, currency))}
                 </p>
@@ -1061,6 +1144,44 @@ export function CardsManager({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel Card Confirmation Modal */}
+      {isCancelModalOpen && activeCard && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setIsCancelModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in"
+        >
+          <div
+            onClick={event => event.stopPropagation()}
+            className="w-full max-w-md p-6 rounded-2xl bg-nyx-card border border-rose-500/30 shadow-2xl flex flex-col gap-4"
+          >
+            <div className="flex items-center gap-2.5 text-rose-400">
+              <AlertIcon size={20} className="shrink-0" />
+              <h3 className="text-sm font-semibold text-white">{t.cards.cancelCard}</h3>
+            </div>
+            <p className="text-xs text-nyx-muted leading-relaxed">{t.cards.cancelCardConfirm}</p>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/[0.06]">
+              <button
+                type="button"
+                onClick={() => setIsCancelModalOpen(false)}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-medium border border-white/[0.08] text-nyx-text hover:text-white hover:bg-white/[0.05] transition"
+              >
+                {t.cards.keepCard}
+              </button>
+              <button
+                type="button"
+                onClick={() => void updateStatus('cancelled')}
+                disabled={isSubmitting}
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition active:scale-95 disabled:opacity-50"
+              >
+                {t.cards.cancelCard}
+              </button>
+            </div>
           </div>
         </div>
       )}

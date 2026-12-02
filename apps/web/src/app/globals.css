@@ -45,6 +45,18 @@ body {
   background: #7963b5;
 }
 
+/* Hide default browser stepper spin buttons on number inputs */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 /* 3D Card Flip Transforms */
 .perspective-1000 {
   perspective: 1000px;
@@ -58,4 +70,20 @@ body {
 }
 .rotate-y-180 {
   transform: rotateY(180deg);
+}
+
+/* Toast Floating Notifications */
+@keyframes toastEnter {
+  from {
+    transform: translateY(16px) scale(0.96);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-toast-enter {
+  animation: toastEnter 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

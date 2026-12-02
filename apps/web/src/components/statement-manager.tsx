@@ -13,8 +13,10 @@ import {
   ShieldCheckIcon,
 } from './icons';
 import { useI18n } from '../lib/i18n';
+import { usePrivacy } from '../lib/privacy';
 import { describeError } from '../lib/api';
 import { useStatement } from '../lib/queries';
+import { AccountSelect } from './account-select';
 
 interface StatementManagerProps {
   accounts: AccountResponse[];
@@ -42,6 +44,7 @@ function periodStart(period: PeriodFilter): string | null {
  */
 export function StatementManager({ accounts }: StatementManagerProps): React.JSX.Element {
   const { t, formatMoney } = useI18n();
+  const { hideSensitiveData } = usePrivacy();
 
   const [chosenAccountId, setChosenAccountId] = useState('');
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('all');
@@ -97,49 +100,47 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
     <div className="flex flex-col gap-6">
       <div className="p-4 rounded-xl bg-nyx-card border border-nyx-border flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-nyx-sidebar border border-nyx-border flex items-center justify-center text-nyx-highlight">
-              <ReceiptIcon size={20} />
-            </div>
-            <div>
+          <div>
+            <div className="flex items-center gap-2">
+              <ReceiptIcon size={20} className="text-nyx-highlight shrink-0" />
               <h2 className="text-sm font-semibold text-nyx-text">{t.statement.title}</h2>
-              <p className="text-xs text-nyx-muted mt-0.5">{t.statement.subtitle}</p>
             </div>
+            <p className="text-xs text-nyx-muted mt-1">{t.statement.subtitle}</p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
             <label
               htmlFor="statement-account"
               className="text-xs text-nyx-muted font-mono whitespace-nowrap"
             >
               {t.statement.accountFilterLabel}
             </label>
-            <select
+            <AccountSelect
               id="statement-account"
               value={selectedAccountId}
-              onChange={event => setChosenAccountId(event.target.value)}
-              className="h-8 px-2.5 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text font-mono focus:border-nyx-highlight focus:outline-none"
-            >
-              {accounts.map(account => (
-                <option key={account.id} value={account.id}>
-                  {account.accountNumber} ({account.currency})
-                </option>
-              ))}
-            </select>
+              onChange={setChosenAccountId}
+              accounts={accounts}
+              size="sm"
+              className="w-full sm:w-auto sm:min-w-[280px]"
+            />
           </div>
         </div>
 
         {page && (
           <div className="flex items-baseline justify-between pt-1">
             <span className="text-xs text-nyx-muted">{t.statement.currentBalance}</span>
-            <span className="text-lg font-semibold font-mono tabular-nums text-nyx-text">
-              {formatMoney(page.balance, page.currency)}
+            <span className="text-lg font-semibold font-sans tabular-nums text-nyx-text">
+              {hideSensitiveData ? (
+                <span className="tracking-widest text-nyx-muted select-none">••••••</span>
+              ) : (
+                formatMoney(page.balance, page.currency)
+              )}
             </span>
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-nyx-border/60">
-          <div className="relative">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3 border-t border-nyx-border/60">
+          <div className="relative flex-1 max-w-sm">
             <SearchIcon size={14} className="absolute left-3 top-2.5 text-nyx-muted" />
             <label htmlFor="statement-search" className="sr-only">
               {t.statement.searchPlaceholder}
@@ -154,59 +155,61 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
             />
           </div>
 
-          <div
-            className="flex items-center gap-1.5 overflow-x-auto"
-            role="group"
-            aria-label={t.statement.periodFilterLabel}
-          >
-            <span className="text-xs text-nyx-muted font-mono shrink-0 mr-1">
-              {t.statement.periodFilterLabel}
-            </span>
-            {periods.map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={periodFilter === value}
-                onClick={() => setPeriodFilter(value)}
-                className={filterButton(periodFilter === value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div
+              className="flex flex-wrap items-center gap-1.5"
+              role="group"
+              aria-label={t.statement.periodFilterLabel}
+            >
+              <span className="text-xs text-nyx-muted font-mono shrink-0 mr-1">
+                {t.statement.periodFilterLabel}
+              </span>
+              {periods.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={periodFilter === value}
+                  onClick={() => setPeriodFilter(value)}
+                  className={filterButton(periodFilter === value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
 
-          <div
-            className="flex items-center gap-1.5 justify-start md:justify-end"
-            role="group"
-            aria-label={t.statement.flowFilterLabel}
-          >
-            <span className="text-xs text-nyx-muted font-mono shrink-0 mr-1">
-              {t.statement.flowFilterLabel}
-            </span>
-            <button
-              type="button"
-              aria-pressed={flowFilter === 'all'}
-              onClick={() => setFlowFilter('all')}
-              className={filterButton(flowFilter === 'all')}
+            <div
+              className="flex flex-wrap items-center gap-1.5"
+              role="group"
+              aria-label={t.statement.flowFilterLabel}
             >
-              {t.statement.allTypes}
-            </button>
-            <button
-              type="button"
-              aria-pressed={flowFilter === 'inflow'}
-              onClick={() => setFlowFilter('inflow')}
-              className={filterButton(flowFilter === 'inflow', 'in')}
-            >
-              {t.statement.inflow}
-            </button>
-            <button
-              type="button"
-              aria-pressed={flowFilter === 'outflow'}
-              onClick={() => setFlowFilter('outflow')}
-              className={filterButton(flowFilter === 'outflow', 'out')}
-            >
-              {t.statement.outflow}
-            </button>
+              <span className="text-xs text-nyx-muted font-mono shrink-0 mr-1">
+                {t.statement.flowFilterLabel}
+              </span>
+              <button
+                type="button"
+                aria-pressed={flowFilter === 'all'}
+                onClick={() => setFlowFilter('all')}
+                className={filterButton(flowFilter === 'all')}
+              >
+                {t.statement.allTypes}
+              </button>
+              <button
+                type="button"
+                aria-pressed={flowFilter === 'inflow'}
+                onClick={() => setFlowFilter('inflow')}
+                className={filterButton(flowFilter === 'inflow', 'in')}
+              >
+                {t.statement.inflow}
+              </button>
+              <button
+                type="button"
+                aria-pressed={flowFilter === 'outflow'}
+                onClick={() => setFlowFilter('outflow')}
+                className={filterButton(flowFilter === 'outflow', 'out')}
+              >
+                {t.statement.outflow}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -284,22 +287,35 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
                 <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-nyx-border/40">
                   <div className="text-left sm:text-right">
                     <div
-                      className={`text-sm font-semibold font-mono tabular-nums ${
-                        isInflow ? 'text-emerald-400' : 'text-nyx-text'
+                      className={`text-sm font-semibold font-sans tabular-nums ${
+                        hideSensitiveData
+                          ? 'text-nyx-muted tracking-widest select-none'
+                          : isInflow
+                            ? 'text-emerald-400'
+                            : 'text-nyx-text'
                       }`}
                     >
-                      {isInflow ? '+' : '-'}
-                      {formatMoney(entry.amount, entry.currency)}
+                      {hideSensitiveData ? (
+                        '••••••'
+                      ) : (
+                        <>
+                          {isInflow ? '+' : '-'}
+                          {formatMoney(entry.amount, entry.currency)}
+                        </>
+                      )}
                     </div>
                     <div className="text-[10px] font-mono text-nyx-muted mt-0.5">
-                      {t.statement.balanceAfter}: {formatMoney(entry.balanceAfter, entry.currency)}
+                      {t.statement.balanceAfter}:{' '}
+                      {hideSensitiveData
+                        ? '••••••'
+                        : formatMoney(entry.balanceAfter, entry.currency)}
                     </div>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => setSelectedEntry(entry)}
-                    className="px-3 py-1.5 rounded-lg bg-nyx-sidebar hover:bg-nyx-border border border-nyx-border text-xs font-medium text-nyx-text transition active:scale-95 flex items-center gap-1.5 shrink-0"
+                    className="text-xs font-medium text-nyx-highlight hover:text-white transition-colors flex items-center gap-1.5 shrink-0"
                   >
                     <ReceiptIcon size={13} />
                     <span>{t.statement.viewReceipt}</span>
@@ -366,9 +382,15 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
               <span className="text-[11px] text-nyx-muted uppercase font-mono tracking-wider">
                 {t.statement.amount}
               </span>
-              <div className="text-3xl font-bold text-nyx-text font-mono tabular-nums">
-                {selectedEntry.direction === 'credit' ? '+' : '-'}
-                {formatMoney(selectedEntry.amount, selectedEntry.currency)}
+              <div className="text-3xl font-bold text-nyx-text font-sans tabular-nums">
+                {hideSensitiveData ? (
+                  <span className="tracking-widest text-nyx-muted select-none">••••••</span>
+                ) : (
+                  <>
+                    {selectedEntry.direction === 'credit' ? '+' : '-'}
+                    {formatMoney(selectedEntry.amount, selectedEntry.currency)}
+                  </>
+                )}
               </div>
               <div className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 font-mono mt-1">
                 <CheckIcon size={13} />
@@ -403,7 +425,9 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
               <div className="flex justify-between gap-4 pb-2 border-b border-nyx-border/40">
                 <dt className="text-nyx-muted">{t.statement.balanceAfter}</dt>
                 <dd className="text-nyx-text font-medium text-right">
-                  {formatMoney(selectedEntry.balanceAfter, selectedEntry.currency)}
+                  {hideSensitiveData
+                    ? '••••••'
+                    : formatMoney(selectedEntry.balanceAfter, selectedEntry.currency)}
                 </dd>
               </div>
               <div className="flex flex-col gap-1 pt-1">

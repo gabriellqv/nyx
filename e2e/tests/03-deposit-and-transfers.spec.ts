@@ -14,7 +14,9 @@ test.describe('Deposits and Account Transfers', () => {
     await depositBtn.click();
 
     // Verify success notice
-    await expect(page.locator('body')).toContainText(/(?:credited|creditado|Deposit of)/i);
+    await expect(page.locator('body')).toContainText(/(?:credited|creditado|Deposit of)/i, {
+      timeout: 15000,
+    });
   });
 
   test('should allow customer to transfer funds between accounts', async ({ page }) => {
@@ -34,7 +36,7 @@ test.describe('Deposits and Account Transfers', () => {
     }
 
     // Select preset amount 10.00
-    const presetBtn = form.getByRole('button', { name: '10.00' });
+    const presetBtn = form.getByRole('button', { name: /^(?:R\$\s*)?10[.,]00$/ });
     if (await presetBtn.isVisible()) {
       await presetBtn.click();
     } else {

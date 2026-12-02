@@ -15,15 +15,18 @@ import {
   QrCodeIcon,
   CopyIcon,
   CheckIcon,
-  AlertIcon,
   PlusIcon,
   CloseIcon,
   SearchIcon,
 } from './icons';
 import { useI18n } from '../lib/i18n';
+import { usePrivacy } from '../lib/privacy';
+import { useNotice } from './shell/notice';
 import { newIdempotencyKey, readApiError, type ApiFetch } from '../lib/api';
 import { minorUnitsToDecimalString, parseMajorAmountToMinorUnits } from '../lib/money';
 import { buildPixBrCode, parsePixBrCode } from '../lib/pix-brcode';
+import { AccountSelect } from './account-select';
+import { FieldError } from './field-error';
 
 const PIX_CURRENCY = 'BRL';
 
@@ -41,6 +44,7 @@ export function PixManager({
   holderName,
 }: PixManagerProps): React.JSX.Element {
   const { t, formatMoney } = useI18n();
+  const { hideSensitiveData } = usePrivacy();
 
   // Pix settles in reais only, so only active BRL accounts can send or hold keys.
   const pixAccounts = useMemo(
@@ -56,18 +60,21 @@ export function PixManager({
   const [loadingKeys, setLoadingKeys] = useState(false);
   const [newKeyType, setNewKeyType] = useState<PixKeyType>('cpf');
   const [newKeyValue, setNewKeyValue] = useState('');
+  const [keyValueError, setKeyValueError] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
   const [pendingVerification, setPendingVerification] = useState<{
     keyId: string;
     demoCode?: string;
   } | null>(null);
   const [verificationCode, setVerificationCode] = useState('');
+  const [verificationError, setVerificationError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
 
   const [searchKeyInput, setSearchKeyInput] = useState('');
   const [searchingRecipient, setSearchingRecipient] = useState(false);
   const [recipient, setRecipient] = useState<ResolvePixKeyResponse | null>(null);
   const [transferAmount, setTransferAmount] = useState('');
+  const [transferAmountError, setTransferAmountError] = useState<string | null>(null);
   const [transferDescription, setTransferDescription] = useState('');
   const [sending, setSending] = useState(false);
   const [transferNonce, setTransferNonce] = useState(0);
@@ -77,7 +84,7 @@ export function PixManager({
   const [pastedPayload, setPastedPayload] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  const [notice, setNotice] = useState<{ type: 'ok' | 'error'; message: string } | null>(null);
+  const { showNotice } = useNotice();
 
   const selectedAccount =
     pixAccounts.find(account => account.id === selectedAccountId) ?? pixAccounts[0];
@@ -104,7 +111,7 @@ export function PixManager({
         if (response.ok) {
           setKeys(await response.json());
         } else {
-          setNotice({
+          showNotice({
             type: 'error',
             message: await readApiError(response, t.notices.genericFailure),
           });
@@ -115,7 +122,7 @@ export function PixManager({
         setLoadingKeys(false);
       }
     },
-    [apiFetch, t.notices.genericFailure],
+    [apiFetch, showNotice, t.notices.genericFailure],
   );
 
   useEffect(() => {
@@ -127,8 +134,13 @@ export function PixManager({
   const handleRegisterKey = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
     if (!selectedAccount) return;
+    if (newKeyType !== 'random' && !newKeyValue.trim()) {
+      setKeyValueError(t.notices.requiredField);
+      showNotice({ type: 'error', message: t.notices.requiredField });
+      return;
+    }
+    setKeyValueError(null);
     setRegistering(true);
-    setNotice(null);
 
     try {
       const response = await apiFetch('/pix/keys', {
@@ -154,10 +166,10 @@ export function PixManager({
         });
         setVerificationCode('');
       } else {
-        setNotice({ type: 'ok', message: t.pix.keyRegistered });
+        showNotice({ type: 'ok', message: t.pix.keyRegistered });
       }
     } catch (error) {
-      setNotice({ type: 'error', message: (error as Error).message });
+      showNotice({ type: 'error', message: (error as Error).message });
     } finally {
       setRegistering(false);
     }
@@ -166,8 +178,13 @@ export function PixManager({
   const handleVerifyKey = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
     if (!pendingVerification || !selectedAccount) return;
+    if (!verificationCode.trim()) {
+      setVerificationError(t.notices.requiredField);
+      showNotice({ type: 'error', message: t.notices.requiredField });
+      return;
+    }
+    setVerificationError(null);
     setVerifying(true);
-    setNotice(null);
     try {
       const response = await apiFetch(`/pix/keys/${pendingVerification.keyId}/verify`, {
         method: 'POST',
@@ -180,16 +197,15 @@ export function PixManager({
       setPendingVerification(null);
       setVerificationCode('');
       await loadKeys(selectedAccount.id);
-      setNotice({ type: 'ok', message: t.pix.keyVerified });
+      showNotice({ type: 'ok', message: t.pix.keyVerified });
     } catch (error) {
-      setNotice({ type: 'error', message: (error as Error).message });
+      showNotice({ type: 'error', message: (error as Error).message });
     } finally {
       setVerifying(false);
     }
   };
 
   const handleDeleteKey = async (keyId: string): Promise<void> => {
-    setNotice(null);
     try {
       const response = await apiFetch(`/pix/keys/${keyId}`, { method: 'DELETE' });
       if (!response.ok) {
@@ -199,9 +215,9 @@ export function PixManager({
       if (pendingVerification?.keyId === keyId) {
         setPendingVerification(null);
       }
-      setNotice({ type: 'ok', message: t.pix.keyRemoved });
+      showNotice({ type: 'ok', message: t.pix.keyRemoved });
     } catch (error) {
-      setNotice({ type: 'error', message: (error as Error).message });
+      showNotice({ type: 'error', message: (error as Error).message });
     }
   };
 
@@ -209,7 +225,6 @@ export function PixManager({
     const trimmed = key.trim();
     if (!trimmed) return;
     setSearchingRecipient(true);
-    setNotice(null);
     setRecipient(null);
 
     try {
@@ -223,7 +238,7 @@ export function PixManager({
       }
       setRecipient(await response.json());
     } catch (error) {
-      setNotice({ type: 'error', message: (error as Error).message });
+      showNotice({ type: 'error', message: (error as Error).message });
     } finally {
       setSearchingRecipient(false);
     }
@@ -235,12 +250,16 @@ export function PixManager({
 
     const amountMinor = parseMajorAmountToMinorUnits(transferAmount, PIX_CURRENCY);
     if (!amountMinor) {
-      setNotice({ type: 'error', message: t.notices.invalidAmount });
+      const errorMessage = transferAmount.trim()
+        ? t.notices.invalidAmount
+        : t.notices.requiredField;
+      setTransferAmountError(errorMessage);
+      showNotice({ type: 'error', message: errorMessage });
       return;
     }
 
+    setTransferAmountError(null);
     setSending(true);
-    setNotice(null);
     try {
       const response = await apiFetch('/pix/transfers', {
         method: 'POST',
@@ -257,7 +276,7 @@ export function PixManager({
         throw new Error(await readApiError(response, t.pix.settlementErrorFallback));
       }
 
-      setNotice({
+      showNotice({
         type: 'ok',
         message: `${t.pix.successNotice} (${formatMoney(amountMinor, PIX_CURRENCY)} ${t.statement.toPrefix}${recipient.recipientName})`,
       });
@@ -268,7 +287,7 @@ export function PixManager({
       setTransferNonce(nonce => nonce + 1);
       onTransferSuccess?.();
     } catch (error) {
-      setNotice({ type: 'error', message: (error as Error).message });
+      showNotice({ type: 'error', message: (error as Error).message });
     } finally {
       setSending(false);
     }
@@ -278,7 +297,7 @@ export function PixManager({
     event.preventDefault();
     const key = keys.find(item => item.status === 'active');
     if (!key) {
-      setNotice({ type: 'error', message: t.pix.noKeys });
+      showNotice({ type: 'error', message: t.pix.noKeys });
       return;
     }
 
@@ -286,13 +305,12 @@ export function PixManager({
     if (qrAmount.trim()) {
       const minorUnits = parseMajorAmountToMinorUnits(qrAmount, PIX_CURRENCY);
       if (!minorUnits) {
-        setNotice({ type: 'error', message: t.notices.invalidAmount });
+        showNotice({ type: 'error', message: t.notices.invalidAmount });
         return;
       }
       amount = minorUnitsToDecimalString(minorUnits);
     }
 
-    setNotice(null);
     setGeneratedPayload(
       buildPixBrCode({
         key: key.keyValue,
@@ -309,16 +327,17 @@ export function PixManager({
       setSearchKeyInput(decoded.key);
       setTransferAmount(decoded.amount ?? '');
       setActiveTab('transfer');
-      setNotice({ type: 'ok', message: t.pix.decodeNotice });
+      showNotice({ type: 'ok', message: t.pix.decodeNotice });
       void resolveRecipient(decoded.key);
     } catch {
-      setNotice({ type: 'error', message: t.pix.invalidBrCode });
+      showNotice({ type: 'error', message: t.pix.invalidBrCode });
     }
   };
 
   const copyToClipboard = (text: string, id: string): void => {
     void navigator.clipboard.writeText(text);
     setCopiedKey(id);
+    showNotice({ type: 'ok', message: t.pix.copied });
     setTimeout(() => setCopiedKey(null), 2500);
   };
 
@@ -340,68 +359,41 @@ export function PixManager({
 
   return (
     <div className="flex flex-col gap-6">
-      {notice && (
-        <div
-          role={notice.type === 'error' ? 'alert' : 'status'}
-          className={`p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3 animate-in fade-in ${
-            notice.type === 'ok'
-              ? 'bg-[#142328] border-[#224840] text-[#4ade80]'
-              : 'bg-[#2d1622] border-[#5e223f] text-[#f87171]'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {notice.type === 'ok' ? <CheckIcon size={16} /> : <AlertIcon size={16} />}
-            <span>{notice.message}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            className="text-nyx-muted hover:text-nyx-text"
-            aria-label={t.settings.close}
-          >
-            <CloseIcon size={14} />
-          </button>
-        </div>
-      )}
-
       {/* Account Selector & Navigation Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-nyx-card border border-nyx-border">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#32BCAD]/10 border border-[#32BCAD]/30 flex items-center justify-center text-[#32BCAD]">
-            <PixIcon size={22} />
-          </div>
-          <div>
+        <div>
+          <div className="flex items-center gap-2">
+            <PixIcon size={20} className="text-[#32BCAD] shrink-0" />
             <h2 className="text-sm font-semibold text-nyx-text">{t.pix.title}</h2>
-            <p className="text-xs text-nyx-muted mt-0.5">{t.pix.subtitle}</p>
           </div>
+          <p className="text-xs text-nyx-muted mt-1">{t.pix.subtitle}</p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
           <label
             htmlFor="pix-acc-select"
             className="text-xs text-nyx-muted font-mono whitespace-nowrap"
           >
             {t.pix.originAccountLabel}:
           </label>
-          <select
+          <AccountSelect
             id="pix-acc-select"
             value={selectedAccount?.id ?? ''}
-            onChange={event => {
-              setSelectedAccountId(event.target.value);
+            onChange={accountId => {
+              setSelectedAccountId(accountId);
               setPendingVerification(null);
             }}
-            className="h-8 px-2.5 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text font-mono focus:border-nyx-highlight focus:outline-none"
-          >
-            {pixAccounts.map(account => (
-              <option key={account.id} value={account.id}>
-                {account.accountNumber} ({formatMoney(account.balance, account.currency)})
-              </option>
-            ))}
-          </select>
+            accounts={pixAccounts}
+            size="sm"
+            className="w-full sm:w-auto sm:min-w-[280px]"
+          />
         </div>
       </div>
 
-      <div className="flex items-center gap-2 border-b border-nyx-border pb-2" role="tablist">
+      <div
+        className="flex flex-wrap items-center gap-2 border-b border-nyx-border pb-2"
+        role="tablist"
+      >
         <button
           type="button"
           role="tab"
@@ -498,6 +490,7 @@ export function PixManager({
             {recipient && (
               <form
                 onSubmit={handleExecutePixTransfer}
+                noValidate
                 className="flex flex-col gap-4 animate-in fade-in"
               >
                 <div className="p-4 rounded-xl bg-[#142328] border border-[#224840] flex flex-col gap-2.5 text-xs">
@@ -543,10 +536,18 @@ export function PixManager({
                     inputMode="decimal"
                     placeholder="0,00"
                     value={transferAmount}
-                    onChange={event => setTransferAmount(event.target.value)}
-                    className="w-full h-9 px-3 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text font-mono tabular-nums focus:border-nyx-highlight focus:outline-none"
-                    required
+                    onChange={event => {
+                      setTransferAmount(event.target.value);
+                      if (transferAmountError) setTransferAmountError(null);
+                    }}
+                    aria-invalid={Boolean(transferAmountError)}
+                    className={`w-full h-9 px-3 rounded-lg bg-nyx-sidebar border text-xs text-nyx-text font-mono tabular-nums focus:outline-none transition ${
+                      transferAmountError
+                        ? 'border-rose-500/70 focus:border-rose-400'
+                        : 'border-nyx-border focus:border-nyx-highlight'
+                    }`}
                   />
+                  <FieldError message={transferAmountError} />
                 </div>
 
                 <div>
@@ -619,7 +620,7 @@ export function PixManager({
               <p className="text-[11px] text-nyx-muted mt-1.5">{t.pix.ownershipHint}</p>
             </div>
 
-            <form onSubmit={handleRegisterKey} className="flex flex-col gap-3">
+            <form onSubmit={handleRegisterKey} noValidate className="flex flex-col gap-3">
               <div>
                 <label htmlFor="pix-type" className="block text-xs text-nyx-muted mb-1">
                   {t.pix.keyTypeLabel}
@@ -627,7 +628,10 @@ export function PixManager({
                 <select
                   id="pix-type"
                   value={newKeyType}
-                  onChange={event => setNewKeyType(event.target.value as PixKeyType)}
+                  onChange={event => {
+                    setNewKeyType(event.target.value as PixKeyType);
+                    if (keyValueError) setKeyValueError(null);
+                  }}
                   className="w-full h-9 px-2.5 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text focus:border-nyx-highlight focus:outline-none"
                 >
                   <option value="cpf">{t.pix.keyTypeCpf}</option>
@@ -646,7 +650,11 @@ export function PixManager({
                     id="pix-val"
                     type="text"
                     value={newKeyValue}
-                    onChange={event => setNewKeyValue(event.target.value)}
+                    onChange={event => {
+                      setNewKeyValue(event.target.value);
+                      if (keyValueError) setKeyValueError(null);
+                    }}
+                    aria-invalid={Boolean(keyValueError)}
                     placeholder={
                       newKeyType === 'cpf'
                         ? '000.000.000-00'
@@ -654,9 +662,13 @@ export function PixManager({
                           ? 'voce@exemplo.com'
                           : '+5511999999999'
                     }
-                    className="w-full h-9 px-3 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text font-mono focus:border-nyx-highlight focus:outline-none"
-                    required
+                    className={`w-full h-9 px-3 rounded-lg bg-nyx-sidebar border text-xs text-nyx-text font-mono focus:outline-none transition ${
+                      keyValueError
+                        ? 'border-rose-500/70 focus:border-rose-400'
+                        : 'border-nyx-border focus:border-nyx-highlight'
+                    }`}
                   />
+                  <FieldError message={keyValueError} />
                 </div>
               )}
 
@@ -673,6 +685,7 @@ export function PixManager({
             {pendingVerification && (
               <form
                 onSubmit={handleVerifyKey}
+                noValidate
                 className="p-4 rounded-xl bg-nyx-sidebar/80 border border-nyx-highlight/30 flex flex-col gap-3"
               >
                 <div>
@@ -687,18 +700,27 @@ export function PixManager({
                 <label htmlFor="pix-verify-code" className="sr-only">
                   {t.pix.verificationCodeLabel}
                 </label>
-                <input
-                  id="pix-verify-code"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="\d{6}"
-                  maxLength={6}
-                  required
-                  value={verificationCode}
-                  onChange={event => setVerificationCode(event.target.value.replace(/\D/g, ''))}
-                  placeholder={t.pix.verificationCodeLabel}
-                  className="w-full h-9 px-3 rounded-lg bg-nyx-card border border-nyx-border text-xs text-nyx-text font-mono tracking-widest focus:border-nyx-highlight focus:outline-none"
-                />
+                <div>
+                  <input
+                    id="pix-verify-code"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={verificationCode}
+                    onChange={event => {
+                      setVerificationCode(event.target.value.replace(/\D/g, ''));
+                      if (verificationError) setVerificationError(null);
+                    }}
+                    aria-invalid={Boolean(verificationError)}
+                    placeholder={t.pix.verificationCodeLabel}
+                    className={`w-full h-9 px-3 rounded-lg bg-nyx-card border text-xs text-nyx-text font-mono tracking-widest focus:outline-none transition ${
+                      verificationError
+                        ? 'border-rose-500/70 focus:border-rose-400'
+                        : 'border-nyx-border focus:border-nyx-highlight'
+                    }`}
+                  />
+                  <FieldError message={verificationError} />
+                </div>
                 <button
                   type="submit"
                   disabled={verifying || verificationCode.length !== 6}
@@ -744,7 +766,7 @@ export function PixManager({
                             {key.keyType}
                           </span>
                           <span className="text-xs font-mono font-medium text-nyx-text truncate">
-                            {key.keyValue}
+                            {hideSensitiveData ? '••••••••••••' : key.keyValue}
                           </span>
                         </div>
                         <div className="text-[10px] text-nyx-muted mt-0.5 font-mono">
@@ -804,7 +826,7 @@ export function PixManager({
               <p className="text-xs text-nyx-muted mt-0.5">{t.pix.generateQrHint}</p>
             </div>
 
-            <form onSubmit={handleGenerateQr} className="flex flex-col gap-3">
+            <form onSubmit={handleGenerateQr} noValidate className="flex flex-col gap-3">
               <div>
                 <label htmlFor="qr-amount" className="block text-xs text-nyx-muted mb-1">
                   {t.pix.receiveAmountLabel}
@@ -835,7 +857,7 @@ export function PixManager({
                   {t.pix.copyPastePayload}
                 </span>
                 <div className="p-2.5 rounded-lg bg-nyx-card border border-nyx-border font-mono text-[11px] text-nyx-muted break-all">
-                  {generatedPayload}
+                  {hideSensitiveData ? '••••••••••••••••••••••••••••••••' : generatedPayload}
                 </div>
                 <button
                   type="button"

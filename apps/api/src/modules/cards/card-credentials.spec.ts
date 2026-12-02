@@ -1,4 +1,5 @@
 import {
+  deriveCardNumber,
   deriveSecurityCode,
   expirationDateFrom,
   generateCardNumber,
@@ -44,5 +45,18 @@ describe('card credentials', () => {
     expect(isExpired('11/26', new Date(Date.UTC(2026, 10, 30, 23, 59)))).toBe(false);
     expect(isExpired('11/26', new Date(Date.UTC(2026, 11, 1)))).toBe(true);
     expect(expirationDateFrom(new Date(Date.UTC(2026, 0, 15)))).toBe('01/30');
+  });
+
+  it('derives stable Luhn-valid card numbers and preserves legacy last4 digits', () => {
+    const derived = deriveCardNumber('card-1', 'card_token_abc');
+    expect(derived).toMatch(/^4532\d{12}$/);
+    expect(isLuhnValid(derived)).toBe(true);
+    expect(deriveCardNumber('card-1', 'card_token_abc')).toBe(derived);
+    expect(deriveCardNumber('card-1', 'card_token_abc', derived.slice(-4))).toBe(derived);
+
+    const legacy = deriveCardNumber('card-seeded', 'card_token_seed', '4821');
+    expect(legacy).toMatch(/^4532\d{8}4821$/);
+    expect(isLuhnValid(legacy)).toBe(true);
+    expect(deriveCardNumber('card-seeded', 'card_token_seed', '4821')).toBe(legacy);
   });
 });

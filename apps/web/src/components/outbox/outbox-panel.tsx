@@ -5,6 +5,7 @@ import type { WebhookDeliveryResponse, WebhookEndpointResponse } from '@nyx/cont
 import { AlertIcon, CheckIcon, OutboxIcon } from '../icons';
 import { StatusBadge, type ExtendedStatus } from '../status-badge';
 import { useI18n } from '../../lib/i18n';
+import { useNotice } from '../shell/notice';
 import { ApiError, describeError } from '../../lib/api';
 import {
   useDispatchWebhooks,
@@ -63,6 +64,7 @@ function TableSkeleton({ rows }: { rows: number }): React.JSX.Element {
  */
 export function OutboxPanel(): React.JSX.Element {
   const { t } = useI18n();
+  const { showNotice } = useNotice();
   const filterSelectId = useId();
   const [endpointFilter, setEndpointFilter] = useState<string | null>(null);
 
@@ -71,6 +73,25 @@ export function OutboxPanel(): React.JSX.Element {
   const dispatch = useDispatchWebhooks();
 
   const endpoints = endpointsQuery.data ?? [];
+
+  const handleDispatch = (): void => {
+    dispatch.mutate(undefined, {
+      onSuccess: data => {
+        const succeeded = data.results.filter(item => item.status === 'success').length;
+        const failed = data.results.filter(item => item.status !== 'success').length;
+        showNotice({
+          type: failed > 0 ? 'warning' : 'ok',
+          message: t.outbox.dispatchResult(data.processedCount, succeeded, failed),
+        });
+      },
+      onError: error => {
+        showNotice({
+          type: 'error',
+          message: t.outbox.dispatchFailed(describeError(error, t.notices.genericFailure)),
+        });
+      },
+    });
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -84,7 +105,7 @@ export function OutboxPanel(): React.JSX.Element {
           </div>
           <button
             type="button"
-            onClick={() => dispatch.mutate()}
+            onClick={handleDispatch}
             disabled={dispatch.isPending}
             className="h-9 px-4 rounded bg-nyx-primary hover:bg-nyx-primary-hover text-white text-xs font-medium transition shrink-0 disabled:opacity-50 flex items-center gap-2"
           >

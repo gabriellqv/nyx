@@ -17,6 +17,7 @@ import {
   simulateCardPurchaseSchema,
   updateCardLimitSchema,
   updateCardStatusSchema,
+  type CardCredentialsResponse,
   type CardResponse,
   type CardTransactionResponse,
   type IssuedCardResponse,
@@ -57,6 +58,20 @@ export class CardsController {
     @Query('accountId') accountId?: string,
   ): Promise<CardResponse[]> {
     return this.cardsService.listCards(user, accountId);
+  }
+
+  @Get(':id/credentials')
+  async revealCredentials(
+    @Param('id') id: string,
+    @CurrentUser() user: UserProfile,
+    @Ip() ipAddress: string,
+    @Headers(CORRELATION_ID_HEADER) correlationId?: string,
+  ): Promise<CardCredentialsResponse> {
+    return this.cardsService.revealCardCredentials(
+      id,
+      user,
+      createAuditRequestContext(user.id, ipAddress, correlationId),
+    );
   }
 
   @Get(':id/transactions')
