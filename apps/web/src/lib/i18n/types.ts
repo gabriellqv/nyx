@@ -146,6 +146,9 @@ export interface TranslationDictionary {
     creditScoreRegular: string;
     creditScoreGood: string;
     creditScoreExcellent: string;
+    creditCardSectionTitle: string;
+    currentInvoice: string;
+    availableLimitPrefix: string;
     cardHolder: string;
     expiryDate: string;
     cvv: string;
