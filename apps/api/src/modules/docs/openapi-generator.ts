@@ -35,6 +35,7 @@ import {
   cursorPaginationSchema,
   createCardSchema,
   cardResponseSchema,
+  cardCredentialsResponseSchema,
   issuedCardResponseSchema,
   updateCardStatusSchema,
   updateCardLimitSchema,
@@ -706,6 +707,21 @@ export function buildOpenApiDocument(): ReturnType<OpenApiGeneratorV3['generateD
       200: {
         description: 'List of issued cards',
         content: { 'application/json': { schema: z.array(cardResponseSchema) } },
+      },
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/cards/{id}/credentials',
+    summary: 'Reveal full card number and security code for an active or blocked card',
+    security: [{ [bearerAuth.name]: [] }],
+    tags: ['Cards'],
+    request: { params: idParam },
+    responses: {
+      200: {
+        description: 'Card number and security code derived on demand',
+        content: { 'application/json': { schema: cardCredentialsResponseSchema } },
       },
     },
   });
