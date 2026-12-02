@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useI18n } from '../../lib/i18n';
 import { formatTotalsByCurrency } from '../../lib/money';
-import { useAccounts, useTransfers } from '../../lib/queries';
+import { useAccounts } from '../../lib/queries';
 import { useSession } from '../../lib/session/session-provider';
 import { useRunReconciliation } from '../reconciliation/use-run-reconciliation';
 import { AccountsGrid } from './accounts-grid';
@@ -11,22 +11,19 @@ import { CreditLimitCard } from './credit-limit-card';
 import { CreditScoreCard } from './credit-score-card';
 import { DepositForm } from './deposit-form';
 import { MobileHero } from './mobile-hero';
-import { RecentTransfers } from './recent-transfers';
 import { MetricsRibbon } from '../shell/metrics-ribbon';
 
 const DEPOSIT_AMOUNT_INPUT_ID = 'deposit-amount';
 
 /**
- * Accounts and balances, the administrator deposit form, and the latest transfers.
+ * Accounts and balances, credit summary cards, and the administrator deposit form.
  */
 export function OverviewDashboard(): React.JSX.Element {
   const { formatMoney } = useI18n();
   const { isAdmin } = useSession();
   const [hideBalances, setHideBalances] = useState(false);
   const accountsQuery = useAccounts();
-  const transfersQuery = useTransfers();
   const accounts = accountsQuery.data ?? [];
-  const transfers = transfersQuery.data ?? [];
   const reconciliation = useRunReconciliation(accounts);
 
   return (
@@ -60,12 +57,6 @@ export function OverviewDashboard(): React.JSX.Element {
       </div>
 
       {isAdmin && <DepositForm accounts={accounts} amountInputId={DEPOSIT_AMOUNT_INPUT_ID} />}
-
-      <RecentTransfers
-        transfers={transfers}
-        accounts={accounts}
-        loading={transfersQuery.isPending}
-      />
     </div>
   );
 }
