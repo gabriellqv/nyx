@@ -66,7 +66,7 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
               type="button"
               onClick={() => void queryClient.invalidateQueries()}
               disabled={isFetching}
-              className="p-1.5 rounded-lg bg-nyx-card border border-nyx-border text-nyx-muted hover:text-nyx-text transition active:scale-[0.98]"
+              className="hidden md:inline-flex p-1.5 rounded-lg bg-nyx-card border border-nyx-border text-nyx-muted hover:text-nyx-text transition active:scale-[0.98]"
               title={t.header.refreshTitle}
               aria-label={t.header.refreshTitle}
             >
@@ -163,7 +163,13 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
 
         <Footer className="mt-12" />
 
-        {isSettingsOpen && <SettingsModal onClose={closeSettings} />}
+        {isSettingsOpen && (
+          <SettingsModal
+            onClose={closeSettings}
+            onRefresh={() => void queryClient.invalidateQueries()}
+            isRefreshing={isFetching}
+          />
+        )}
       </main>
 
       <MobileNav />

@@ -2,7 +2,7 @@
 
 import React, { useEffect } from 'react';
 import Link from 'next/link';
-import { AuditIcon, CloseIcon, OutboxIcon, SettingsIcon } from '../icons';
+import { AuditIcon, CloseIcon, OutboxIcon, RefreshIcon, SettingsIcon } from '../icons';
 import { LanguageSwitch } from '../language-switch';
 import { useI18n } from '../../lib/i18n';
 import { useSession } from '../../lib/session/session-provider';
@@ -10,9 +10,15 @@ import { routes } from './routes';
 
 interface SettingsModalProps {
   onClose: () => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
 }
 
-export function SettingsModal({ onClose }: SettingsModalProps): React.JSX.Element {
+export function SettingsModal({
+  onClose,
+  onRefresh,
+  isRefreshing = false,
+}: SettingsModalProps): React.JSX.Element {
   const { t } = useI18n();
   const { user, isAdmin } = useSession();
 
@@ -68,6 +74,24 @@ export function SettingsModal({ onClose }: SettingsModalProps): React.JSX.Elemen
           </div>
           <LanguageSwitch />
         </div>
+
+        {onRefresh && (
+          <div className="md:hidden p-4 rounded-lg bg-nyx-sidebar/60 border border-nyx-border/80 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-nyx-text">{t.header.refreshTitle}</div>
+            </div>
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isRefreshing}
+              className="p-2 rounded-lg bg-nyx-card border border-nyx-border text-nyx-muted hover:text-nyx-text transition active:scale-[0.98] disabled:opacity-50 shrink-0"
+              title={t.header.refreshTitle}
+              aria-label={t.header.refreshTitle}
+            >
+              <RefreshIcon size={15} className={isRefreshing ? 'animate-spin' : ''} />
+            </button>
+          </div>
+        )}
 
         <div className="p-4 rounded-lg bg-nyx-sidebar/60 border border-nyx-border/80 flex flex-col gap-2">
           <div className="flex items-center justify-between">
