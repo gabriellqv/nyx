@@ -182,6 +182,32 @@ describe('Cards (integration)', () => {
 
       await purchase(userBToken, { cardId: card.id, cvv: card.cvv, amount: '1000' }).expect(403);
     });
+
+    it('reveals matching credentials only to the card owner and blocks cancelled cards', async () => {
+      const card = await issueCard(userAToken);
+
+      const revealed = await request(app.getHttpServer())
+        .get(`/cards/${card.id}/credentials`)
+        .set('Authorization', `Bearer ${userAToken}`)
+        .expect(200);
+      expect(revealed.body).toEqual({ cardNumber: card.cardNumber, cvv: card.cvv });
+
+      await request(app.getHttpServer())
+        .get(`/cards/${card.id}/credentials`)
+        .set('Authorization', `Bearer ${userBToken}`)
+        .expect(403);
+
+      await request(app.getHttpServer())
+        .patch(`/cards/${card.id}/status`)
+        .set('Authorization', `Bearer ${userAToken}`)
+        .send({ status: 'cancelled' })
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .get(`/cards/${card.id}/credentials`)
+        .set('Authorization', `Bearer ${userAToken}`)
+        .expect(409);
+    });
   });
 
   describe('purchases', () => {

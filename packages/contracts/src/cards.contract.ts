@@ -66,13 +66,16 @@ export const cardResponseSchema = z.object({
 });
 export type CardResponse = z.infer<typeof cardResponseSchema>;
 
-/**
- * Returned only once, at issuance. The full card number and security code are never stored.
- */
-export const issuedCardResponseSchema = cardResponseSchema.extend({
+export const cardCredentialsResponseSchema = z.object({
   cardNumber: z.string().regex(/^\d{16}$/),
   cvv: z.string().regex(/^\d{3}$/),
 });
+export type CardCredentialsResponse = z.infer<typeof cardCredentialsResponseSchema>;
+
+/**
+ * Returned at issuance and on-demand via the authenticated credentials reveal endpoint.
+ */
+export const issuedCardResponseSchema = cardResponseSchema.merge(cardCredentialsResponseSchema);
 export type IssuedCardResponse = z.infer<typeof issuedCardResponseSchema>;
 
 export const updateCardStatusSchema = z.object({

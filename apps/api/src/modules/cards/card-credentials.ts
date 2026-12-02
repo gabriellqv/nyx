@@ -88,6 +88,41 @@ export function deriveSecurityCode(cardId: string, expirationDate: string): stri
   return String(digest.readUInt32BE(0) % 1000).padStart(3, '0');
 }
 
+/**
+ * Derives a stable, Luhn-valid 16-digit simulated card number without storing the PAN.
+ * When `last4` is provided (e.g. for legacy or seeded cards), the derived number preserves
+ * those exact trailing four digits while still satisfying the Luhn checksum.
+ */
+export function deriveCardNumber(cardId: string, cardToken: string, last4?: string): string {
+  const digest = createHmac('sha256', cardVerificationKey())
+    .update(`pan:${cardId}:${cardToken}`)
+    .digest();
+
+  let defaultBody = SIMULATED_ISSUER_PREFIX;
+  for (let i = 0; defaultBody.length < PAN_LENGTH - 1; i += 1) {
+    defaultBody += String(digest.readUInt8(i % digest.length) % 10);
+  }
+  const defaultPan = `${defaultBody}${luhnCheckDigit(defaultBody)}`;
+
+  if (!last4 || !/^\d{4}$/.test(last4) || defaultPan.endsWith(last4)) {
+    return defaultPan;
+  }
+
+  // Position 11 (0-indexed) has Luhn weight 1, so exactly one digit 0..9 makes the full
+  // 16-digit PAN valid while preserving the exact stored last four digits.
+  let middle = '';
+  for (let i = 0; i < 7; i += 1) {
+    middle += String(digest.readUInt8((i + 12) % digest.length) % 10);
+  }
+  for (let adjust = 0; adjust <= 9; adjust += 1) {
+    const candidate = `${SIMULATED_ISSUER_PREFIX}${middle}${adjust}${last4}`;
+    if (isLuhnValid(candidate)) {
+      return candidate;
+    }
+  }
+  return defaultPan;
+}
+
 export function isSecurityCodeValid(
   cardId: string,
   expirationDate: string,

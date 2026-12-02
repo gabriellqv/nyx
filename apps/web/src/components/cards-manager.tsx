@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   AccountResponse,
+  CardCredentialsResponse,
   CardResponse,
   CardStatus,
   CardTransactionResponse,
@@ -70,7 +71,7 @@ export function CardsManager({
   isAdmin = false,
 }: CardsManagerProps): React.JSX.Element {
   const { t, formatMoney } = useI18n();
-  const { hideSensitiveData } = usePrivacy();
+  const { hideSensitiveData, setHideSensitiveData } = usePrivacy();
 
   const [cards, setCards] = useState<CardResponse[]>([]);
   const [loadingCards, setLoadingCards] = useState(true);
@@ -78,6 +79,7 @@ export function CardsManager({
   const [transactions, setTransactions] = useState<CardTransactionResponse[]>([]);
   const [issuedCredentials, setIssuedCredentials] = useState<Record<string, IssuedCredentials>>({});
   const [showSensitiveData, setShowSensitiveData] = useState(false);
+  const [loadingCredentials, setLoadingCredentials] = useState(false);
   const [isCardFlipped, setIsCardFlipped] = useState(false);
   const { showNotice } = useNotice();
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
@@ -339,6 +341,44 @@ export function CardsManager({
     setTimeout(() => setCopyFeedback(null), 2500);
   };
 
+  const isShowingCardDetails = showSensitiveData && !hideSensitiveData && Boolean(credentials);
+
+  const handleToggleSensitiveData = async (): Promise<void> => {
+    if (!activeCard || activeCard.status === 'cancelled') return;
+
+    if (isShowingCardDetails) {
+      setShowSensitiveData(false);
+      return;
+    }
+
+    if (hideSensitiveData) {
+      setHideSensitiveData(false);
+    }
+
+    if (credentials) {
+      setShowSensitiveData(true);
+      return;
+    }
+
+    setLoadingCredentials(true);
+    try {
+      const response = await apiFetch(`/cards/${activeCard.id}/credentials`);
+      if (!response.ok) {
+        throw new Error(await readApiError(response, t.notices.genericFailure));
+      }
+      const data: CardCredentialsResponse = await response.json();
+      setIssuedCredentials(previous => ({
+        ...previous,
+        [activeCard.id]: { cardNumber: data.cardNumber, cvv: data.cvv },
+      }));
+      setShowSensitiveData(true);
+    } catch (error) {
+      showNotice({ type: 'error', message: t.cards.actionFailed((error as Error).message) });
+    } finally {
+      setLoadingCredentials(false);
+    }
+  };
+
   const blockedByBank =
     activeCard?.status === 'blocked' && activeCard.blockedBy !== 'customer' && !isAdmin;
 
@@ -406,6 +446,7 @@ export function CardsManager({
                   onClick={() => {
                     setSelectedCardId(card.id);
                     setIsCardFlipped(false);
+                    setShowSensitiveData(false);
                   }}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium border transition whitespace-nowrap flex items-center gap-2 active:scale-[0.98] ${
                     card.id === activeCard.id
@@ -630,11 +671,6 @@ export function CardsManager({
                 {t.cards.blockedByBankNotice}
               </div>
             )}
-            {!credentials && (
-              <p className="text-[11px] text-nyx-muted text-center">
-                {t.cards.sensitiveDataHidden}
-              </p>
-            )}
 
             {/* Quick Action Controls */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -686,15 +722,15 @@ export function CardsManager({
 
               <button
                 type="button"
-                onClick={() => setShowSensitiveData(!showSensitiveData)}
-                disabled={!credentials}
+                onClick={() => void handleToggleSensitiveData()}
+                disabled={loadingCredentials || activeCard.status === 'cancelled'}
                 className="rounded-2xl bg-[#16172a] hover:bg-[#1d1f36] border border-white/[0.04] p-3.5 flex flex-col items-center justify-center gap-2 transition-all duration-200 active:scale-95 group shadow-sm disabled:opacity-50"
               >
                 <div className="text-[#a78bfa] group-hover:scale-110 transition-all duration-200">
-                  {showSensitiveData ? <EyeOffIcon size={20} /> : <EyeIcon size={20} />}
+                  {isShowingCardDetails ? <EyeOffIcon size={20} /> : <EyeIcon size={20} />}
                 </div>
                 <span className="text-[11px] font-medium text-[#d4ceee] truncate max-w-full tracking-tight">
-                  {showSensitiveData ? t.cards.hideDetails : t.cards.viewDetails}
+                  {isShowingCardDetails ? t.cards.hideDetails : t.cards.viewDetails}
                 </span>
               </button>
 

@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import type {
   CardBlockedBy,
+  CardCredentialsResponse,
   CardDeclineReason,
   CardResponse,
   CardStatus,
@@ -35,9 +36,9 @@ import {
   resolveCustomerScope,
 } from '../auth/application/policies/resource-access.policy';
 import {
+  deriveCardNumber,
   deriveSecurityCode,
   expirationDateFrom,
-  generateCardNumber,
   generateCardToken,
   isExpired,
   isSecurityCodeValid,
@@ -92,7 +93,8 @@ export class CardsService {
     this.assertDailyLimitWithinPolicy(dailyLimit);
 
     const cardId = randomUUID();
-    const cardNumber = generateCardNumber();
+    const cardToken = generateCardToken();
+    const cardNumber = deriveCardNumber(cardId, cardToken);
     const expirationDate = expirationDateFrom(new Date());
 
     const card = await this.prisma.$transaction(async tx => {
@@ -124,7 +126,7 @@ export class CardsService {
           id: cardId,
           accountId: account.id,
           cardNumberMasked: maskCardNumber(cardNumber),
-          cardToken: generateCardToken(),
+          cardToken,
           holderName: dto.holderName.trim().toUpperCase(),
           expirationDate,
           type: dto.type,
@@ -177,6 +179,45 @@ export class CardsService {
     });
 
     return cards.map(card => this.toCardResponse(card));
+  }
+
+  async revealCardCredentials(
+    cardId: string,
+    currentUser: UserProfile,
+    auditContext: AuditRequestContext = {},
+  ): Promise<CardCredentialsResponse> {
+    const card = await this.prisma.card.findUnique({
+      where: { id: cardId },
+      select: {
+        id: true,
+        cardToken: true,
+        cardNumberMasked: true,
+        expirationDate: true,
+        status: true,
+        account: { select: { customerId: true } },
+      },
+    });
+    if (!card) {
+      throw new NotFoundException(`Card "${cardId}" not found`);
+    }
+    assertCanOperateAccount(currentUser, card.account.customerId);
+    if (card.status === 'cancelled') {
+      throw new ConflictException('Cancelled cards cannot reveal credentials');
+    }
+
+    await this.auditService.record({
+      ...auditContext,
+      actorId: currentUser.id,
+      action: 'CARD_CREDENTIALS_REVEALED',
+      resourceType: 'card',
+      resourceId: card.id,
+      details: { cardNumberMasked: card.cardNumberMasked },
+    });
+
+    return {
+      cardNumber: deriveCardNumber(card.id, card.cardToken, card.cardNumberMasked.slice(-4)),
+      cvv: deriveSecurityCode(card.id, card.expirationDate),
+    };
   }
 
   async listCardTransactions(
