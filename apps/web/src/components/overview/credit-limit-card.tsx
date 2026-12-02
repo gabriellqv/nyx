@@ -67,19 +67,15 @@ export function CreditLimitCard({
   const limit = BigInt(primaryCard.dailyLimit);
   const available = limit > spentToday ? limit - spentToday : 0n;
   const usedPercent = limit > 0n ? Math.min(100, Number((spentToday * 1000n) / limit) / 10) : 0;
-  const last4 = primaryCard.cardNumberMasked.slice(-4);
 
   return (
     <Link
       href={routes.cards}
       className="h-full rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] hover:border-nyx-highlight/40 hover:shadow-xl hover:shadow-black/30 transition-all duration-200 p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-5 group"
     >
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm sm:text-base font-medium text-nyx-text group-hover:text-white transition-colors">
-          {t.cards.creditLimitTitle}
-        </h2>
-        <span className="text-xs font-mono text-nyx-muted">•••• {last4}</span>
-      </div>
+      <h2 className="text-sm sm:text-base font-medium text-nyx-text group-hover:text-white transition-colors">
+        {t.cards.creditLimitTitle}
+      </h2>
 
       <div
         className="w-full h-3 rounded-full bg-white/[0.08] overflow-hidden"

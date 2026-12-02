@@ -64,20 +64,16 @@ export function CreditCardSection({
 
   const limit = BigInt(primaryCard.dailyLimit);
   const available = limit > currentInvoice ? limit - currentInvoice : 0n;
-  const last4 = primaryCard.cardNumberMasked.slice(-4);
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="credit-card-section-title">
-      <div className="flex items-center justify-between">
-        <h2
-          id="credit-card-section-title"
-          className="text-sm font-semibold text-white tracking-tight flex items-center gap-2"
-        >
-          <CreditCardIcon size={16} className="text-nyx-highlight" />
-          <span>{t.cards.creditCardSectionTitle}</span>
-        </h2>
-        <span className="text-xs font-mono text-nyx-muted">•••• {last4}</span>
-      </div>
+      <h2
+        id="credit-card-section-title"
+        className="text-sm font-semibold text-white tracking-tight flex items-center gap-2"
+      >
+        <CreditCardIcon size={16} className="text-nyx-highlight" />
+        <span>{t.cards.creditCardSectionTitle}</span>
+      </h2>
 
       <Link
         href={routes.cards}
