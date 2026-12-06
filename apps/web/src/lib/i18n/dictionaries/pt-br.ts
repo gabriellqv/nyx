@@ -186,6 +186,10 @@ export const ptBR: TranslationDictionary = {
     today: 'Hoje',
     noSpendingToday: 'Nenhum gasto aprovado hoje.',
     authorizationsCount: (count: number) => `${count} compra${count === 1 ? '' : 's'}`,
+    viewAllPurchases: 'Ver todas as compras',
+    allPurchasesTitle: 'Todas as compras',
+    searchPurchasesPlaceholder: 'Buscar estabelecimento ou categoria...',
+    allPurchasesFilter: 'Todas',
     approvedStatus: 'Aprovada',
     declinedStatus: 'Recusada',
     declineReasons: {

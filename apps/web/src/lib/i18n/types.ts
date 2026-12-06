@@ -181,6 +181,10 @@ export interface TranslationDictionary {
     today: string;
     noSpendingToday: string;
     authorizationsCount: (count: number) => string;
+    viewAllPurchases: string;
+    allPurchasesTitle: string;
+    searchPurchasesPlaceholder: string;
+    allPurchasesFilter: string;
     approvedStatus: string;
     declinedStatus: string;
     declineReasons: Record<

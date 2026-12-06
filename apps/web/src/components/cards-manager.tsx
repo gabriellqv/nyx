@@ -29,12 +29,14 @@ import {
   FlipIcon,
   LockIcon,
   PlusIcon,
+  SearchIcon,
   SlidersIcon,
   UnlockIcon,
 } from './icons';
 
 /** Mirrors the API policy maximum (R$ 50.000,00) so the form can explain it up front. */
 const MAX_DAILY_LIMIT_MINOR_UNITS = '5000000';
+const RECENT_PURCHASES_PREVIEW_LIMIT = 3;
 
 const CATEGORY_COLORS: Record<MerchantCategory, string> = {
   software: 'bg-nyx-primary',
@@ -94,6 +96,11 @@ export function CardsManager({
   const [isNewCardModalOpen, setIsNewCardModalOpen] = useState(false);
   const [isAdjustLimitModalOpen, setIsAdjustLimitModalOpen] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+  const [isAllPurchasesModalOpen, setIsAllPurchasesModalOpen] = useState(false);
+  const [purchaseSearch, setPurchaseSearch] = useState('');
+  const [purchaseStatusFilter, setPurchaseStatusFilter] = useState<'all' | 'approved' | 'declined'>(
+    'all',
+  );
   const [selectedAccountId, setSelectedAccountId] = useState('');
   const [newCardType, setNewCardType] = useState<'virtual' | 'physical'>('virtual');
   const [newCardLimit, setNewCardLimit] = useState('1000');
@@ -103,7 +110,8 @@ export function CardsManager({
   const [adjustedLimitInput, setAdjustedLimitInput] = useState('');
   const [adjustedLimitError, setAdjustedLimitError] = useState<string | null>(null);
 
-  const anyModalOpen = isNewCardModalOpen || isAdjustLimitModalOpen || isCancelModalOpen;
+  const anyModalOpen =
+    isNewCardModalOpen || isAdjustLimitModalOpen || isCancelModalOpen || isAllPurchasesModalOpen;
 
   useEffect(() => {
     if (!anyModalOpen) return;
@@ -126,6 +134,7 @@ export function CardsManager({
         setIsNewCardModalOpen(false);
         setIsAdjustLimitModalOpen(false);
         setIsCancelModalOpen(false);
+        setIsAllPurchasesModalOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -421,6 +430,25 @@ export function CardsManager({
 
   const blockedByBank =
     activeCard?.status === 'blocked' && activeCard.blockedBy !== 'customer' && !isAdmin;
+
+  const previewTransactions = useMemo(
+    () => transactions.slice(0, RECENT_PURCHASES_PREVIEW_LIMIT),
+    [transactions],
+  );
+
+  const filteredTransactions = useMemo(() => {
+    const query = purchaseSearch.trim().toLowerCase();
+    return transactions.filter(transaction => {
+      if (purchaseStatusFilter !== 'all' && transaction.status !== purchaseStatusFilter) {
+        return false;
+      }
+      if (!query) return true;
+      const categoryLabel = t.cards.merchantCategories[transaction.merchantCategory].toLowerCase();
+      return (
+        transaction.merchantName.toLowerCase().includes(query) || categoryLabel.includes(query)
+      );
+    });
+  }, [transactions, purchaseSearch, purchaseStatusFilter, t.cards.merchantCategories]);
 
   return (
     <div className="flex flex-col gap-5 text-xs text-nyx-text">
@@ -914,57 +942,73 @@ export function CardsManager({
                   {t.cards.noAuthorizations}
                 </p>
               ) : (
-                <div className="flex flex-col divide-y divide-white/[0.06]">
-                  {transactions.map(transaction => (
-                    <div
-                      key={transaction.id}
-                      className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
-                    >
-                      <div className="flex flex-col gap-0.5 min-w-0">
-                        <span className="font-medium text-white truncate text-xs">
-                          {transaction.merchantName}
-                        </span>
-                        <span className="text-[11px] text-nyx-muted truncate">
-                          {t.cards.merchantCategories[transaction.merchantCategory]} ·{' '}
-                          {new Date(transaction.createdAt).toLocaleString([], {
-                            day: '2-digit',
-                            month: '2-digit',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
+                <>
+                  <div className="flex flex-col divide-y divide-white/[0.06]">
+                    {previewTransactions.map(transaction => (
+                      <div
+                        key={transaction.id}
+                        className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
+                      >
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <span className="font-medium text-white truncate text-xs">
+                            {transaction.merchantName}
+                          </span>
+                          <span className="text-[11px] text-nyx-muted truncate">
+                            {t.cards.merchantCategories[transaction.merchantCategory]} ·{' '}
+                            {new Date(transaction.createdAt).toLocaleString([], {
+                              day: '2-digit',
+                              month: '2-digit',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <span
+                            className={`font-sans font-semibold tabular-nums text-xs block ${
+                              hideSensitiveData
+                                ? 'text-nyx-muted tracking-widest select-none'
+                                : transaction.status === 'approved'
+                                  ? 'text-white'
+                                  : 'text-nyx-muted line-through'
+                            }`}
+                          >
+                            {hideSensitiveData
+                              ? '••••••'
+                              : `-${formatMoney(transaction.amount, transaction.currency)}`}
+                          </span>
+                          <span
+                            className={`text-[11px] font-medium ${
+                              transaction.status === 'approved'
+                                ? 'text-[#4ade80]'
+                                : 'text-[#f87171]'
+                            }`}
+                          >
+                            {transaction.status === 'approved'
+                              ? t.cards.approvedStatus
+                              : `${t.cards.declinedStatus}${
+                                  transaction.declineReason
+                                    ? ` · ${t.cards.declineReasons[transaction.declineReason]}`
+                                    : ''
+                                }`}
+                          </span>
+                        </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <span
-                          className={`font-sans font-semibold tabular-nums text-xs block ${
-                            hideSensitiveData
-                              ? 'text-nyx-muted tracking-widest select-none'
-                              : transaction.status === 'approved'
-                                ? 'text-white'
-                                : 'text-nyx-muted line-through'
-                          }`}
-                        >
-                          {hideSensitiveData
-                            ? '••••••'
-                            : `-${formatMoney(transaction.amount, transaction.currency)}`}
-                        </span>
-                        <span
-                          className={`text-[11px] font-medium ${
-                            transaction.status === 'approved' ? 'text-[#4ade80]' : 'text-[#f87171]'
-                          }`}
-                        >
-                          {transaction.status === 'approved'
-                            ? t.cards.approvedStatus
-                            : `${t.cards.declinedStatus}${
-                                transaction.declineReason
-                                  ? ` · ${t.cards.declineReasons[transaction.declineReason]}`
-                                  : ''
-                              }`}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPurchaseSearch('');
+                      setPurchaseStatusFilter('all');
+                      setIsAllPurchasesModalOpen(true);
+                    }}
+                    className="w-full h-10 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] hover:border-nyx-highlight/30 text-xs font-semibold text-nyx-highlight hover:text-white transition active:scale-[0.98] flex items-center justify-center gap-1.5"
+                  >
+                    <span>{t.cards.viewAllPurchases}</span>
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -1261,6 +1305,155 @@ export function CardsManager({
               >
                 {t.cards.cancelCard}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* All Purchases Modal */}
+      {isAllPurchasesModalOpen && activeCard && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="all-purchases-title"
+          onClick={() => setIsAllPurchasesModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in overscroll-none"
+        >
+          <div
+            onClick={event => event.stopPropagation()}
+            className="w-full max-w-lg max-h-[85dvh] rounded-2xl bg-[#141526] border border-white/[0.1] shadow-2xl p-5 sm:p-6 flex flex-col gap-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 id="all-purchases-title" className="text-base font-semibold text-white">
+                  {t.cards.allPurchasesTitle}
+                </h3>
+                <p className="text-xs text-nyx-muted mt-0.5 tabular-nums">
+                  {t.cards.authorizationsCount(filteredTransactions.length)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAllPurchasesModalOpen(false)}
+                className="p-1.5 rounded-lg text-nyx-muted hover:text-white hover:bg-white/[0.06] transition"
+                aria-label={t.settings.close}
+              >
+                <CloseIcon size={16} />
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-2.5">
+              <div className="relative">
+                <SearchIcon
+                  size={14}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-nyx-muted pointer-events-none"
+                />
+                <input
+                  type="text"
+                  value={purchaseSearch}
+                  onChange={event => setPurchaseSearch(event.target.value)}
+                  placeholder={t.cards.searchPurchasesPlaceholder}
+                  className="w-full h-10 pl-9 pr-8 rounded-xl bg-[#111222] border border-white/[0.08] text-xs text-white placeholder:text-nyx-muted/60 focus:border-nyx-highlight focus:outline-none transition"
+                />
+                {purchaseSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setPurchaseSearch('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-nyx-muted hover:text-white transition"
+                    aria-label={t.settings.close}
+                  >
+                    <CloseIcon size={13} />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    ['all', t.cards.allPurchasesFilter],
+                    ['approved', t.cards.approvedStatus],
+                    ['declined', t.cards.declinedStatus],
+                  ] as const
+                ).map(([value, label]) => {
+                  const active = purchaseStatusFilter === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setPurchaseStatusFilter(value)}
+                      className={`h-8 px-3 rounded-full text-xs font-medium border transition active:scale-95 ${
+                        active
+                          ? 'bg-nyx-highlight/15 border-nyx-highlight/45 text-white font-semibold'
+                          : 'bg-[#111222] border-white/[0.07] text-nyx-muted hover:text-white'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-1 px-1">
+              {filteredTransactions.length === 0 ? (
+                <p className="py-8 text-center text-xs text-nyx-muted">
+                  {t.cards.noAuthorizations}
+                </p>
+              ) : (
+                <div className="flex flex-col divide-y divide-white/[0.06]">
+                  {filteredTransactions.map(transaction => (
+                    <div
+                      key={transaction.id}
+                      className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <span className="font-medium text-white truncate text-xs">
+                          {transaction.merchantName}
+                        </span>
+                        <span className="text-[11px] text-nyx-muted truncate">
+                          {t.cards.merchantCategories[transaction.merchantCategory]} ·{' '}
+                          {new Date(transaction.createdAt).toLocaleString([], {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span
+                          className={`font-sans font-semibold tabular-nums text-xs block ${
+                            hideSensitiveData
+                              ? 'text-nyx-muted tracking-widest select-none'
+                              : transaction.status === 'approved'
+                                ? 'text-white'
+                                : 'text-nyx-muted line-through'
+                          }`}
+                        >
+                          {hideSensitiveData
+                            ? '••••••'
+                            : `-${formatMoney(transaction.amount, transaction.currency)}`}
+                        </span>
+                        <span
+                          className={`text-[11px] font-medium ${
+                            transaction.status === 'approved' ? 'text-[#4ade80]' : 'text-[#f87171]'
+                          }`}
+                        >
+                          {transaction.status === 'approved'
+                            ? t.cards.approvedStatus
+                            : `${t.cards.declinedStatus}${
+                                transaction.declineReason
+                                  ? ` · ${t.cards.declineReasons[transaction.declineReason]}`
+                                  : ''
+                              }`}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

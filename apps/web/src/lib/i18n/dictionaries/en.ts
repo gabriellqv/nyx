@@ -185,6 +185,10 @@ export const en: TranslationDictionary = {
     today: 'Today',
     noSpendingToday: 'No approved spending today.',
     authorizationsCount: (count: number) => `${count} purchase${count === 1 ? '' : 's'}`,
+    viewAllPurchases: 'View all purchases',
+    allPurchasesTitle: 'All purchases',
+    searchPurchasesPlaceholder: 'Search merchant or category...',
+    allPurchasesFilter: 'All',
     approvedStatus: 'Approved',
     declinedStatus: 'Declined',
     declineReasons: {
