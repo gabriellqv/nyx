@@ -496,7 +496,7 @@ export function QrCodeIcon({ className = '', size = 18, ...props }: IconProps): 
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
@@ -505,9 +505,9 @@ export function QrCodeIcon({ className = '', size = 18, ...props }: IconProps): 
       <rect width="6" height="6" x="3" y="3" rx="1" />
       <rect width="6" height="6" x="15" y="3" rx="1" />
       <rect width="6" height="6" x="3" y="15" rx="1" />
-      <path d="M15 15h2v2h-2z" />
-      <path d="M19 15h2v6h-6v-2" />
-      <path d="M15 19h2v2h-2z" />
+      <path d="M15 15h2.5v2.5" />
+      <path d="M21 15v6h-3" />
+      <path d="M15 21h.01" />
     </svg>
   );
 }
