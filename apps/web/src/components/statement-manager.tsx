@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { AccountResponse, StatementEntry } from '@nyx/contracts';
 import {
   ArrowDownLeftIcon,
@@ -10,20 +10,21 @@ import {
   PrinterIcon,
   ReceiptIcon,
   SearchIcon,
-  ShieldCheckIcon,
 } from './icons';
 import { useI18n } from '../lib/i18n';
 import { usePrivacy } from '../lib/privacy';
 import { describeError } from '../lib/api';
 import { useStatement } from '../lib/queries';
 import { AccountSelect } from './account-select';
+import { NyxLogo } from './nyx-logo';
 
 interface StatementManagerProps {
   accounts: AccountResponse[];
 }
 
 type PeriodFilter = 'all' | '7d' | '30d' | 'month';
-type FlowFilter = 'all' | 'inflow' | 'outflow';
+const FLOW_FILTERS = ['all', 'inflow', 'outflow'] as const;
+type FlowFilter = (typeof FLOW_FILTERS)[number];
 
 function isoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -39,8 +40,19 @@ function periodStart(period: PeriodFilter): string | null {
   return null;
 }
 
+function formatShortDate(iso: string): string {
+  const date = new Date(iso);
+  return date.toLocaleString([], {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 /**
- * Account statement read from the ledger, newest first, with the balance after each entry.
+ * Mobile-first account statement read from the ledger, newest first, with running balance and
+ * receipt modal.
  */
 export function StatementManager({ accounts }: StatementManagerProps): React.JSX.Element {
   const { t, formatMoney } = useI18n();
@@ -51,6 +63,34 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
   const [flowFilter, setFlowFilter] = useState<FlowFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedEntry, setSelectedEntry] = useState<StatementEntry | null>(null);
+
+  useEffect(() => {
+    if (!selectedEntry) return;
+
+    const html = document.documentElement;
+    const body = document.body;
+    const previousHtmlOverflow = html.style.overflow;
+    const previousBodyOverflow = body.style.overflow;
+    const previousBodyPaddingRight = body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - html.clientWidth;
+
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) {
+      body.style.paddingRight = `${scrollbarWidth}px`;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setSelectedEntry(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      html.style.overflow = previousHtmlOverflow;
+      body.style.overflow = previousBodyOverflow;
+      body.style.paddingRight = previousBodyPaddingRight;
+    };
+  }, [selectedEntry]);
 
   // Falls back to the first account until one is chosen, or when the chosen one disappears.
   const selectedAccountId = accounts.some(account => account.id === chosenAccountId)
@@ -78,17 +118,6 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
     );
   }, [items, searchQuery]);
 
-  const filterButton = (active: boolean, tone: 'neutral' | 'in' | 'out' = 'neutral'): string =>
-    `px-2.5 py-1 rounded-lg text-[11px] font-mono transition shrink-0 ${
-      active
-        ? tone === 'in'
-          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-medium'
-          : tone === 'out'
-            ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40 font-medium'
-            : 'bg-nyx-highlight/20 text-nyx-highlight border border-nyx-highlight/40 font-medium'
-        : 'text-nyx-muted hover:text-nyx-text bg-nyx-sidebar border border-nyx-border'
-    }`;
-
   const periods: Array<[PeriodFilter, string]> = [
     ['all', t.statement.allPeriods],
     ['7d', t.statement.last7Days],
@@ -96,203 +125,232 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
     ['month', t.statement.thisMonth],
   ];
 
+  const flowIndex = FLOW_FILTERS.indexOf(flowFilter);
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="p-4 rounded-xl bg-nyx-card border border-nyx-border flex flex-col gap-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="max-w-3xl mx-auto w-full flex flex-col gap-5">
+      {/* Flat Mobile-First Header */}
+      <div className="flex flex-col gap-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
-              <ReceiptIcon size={20} className="text-nyx-highlight shrink-0" />
-              <h2 className="text-sm font-semibold text-nyx-text">{t.statement.title}</h2>
+            <div className="flex items-center gap-2.5">
+              <ReceiptIcon size={22} className="text-nyx-highlight shrink-0" />
+              <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight">
+                {t.statement.title}
+              </h1>
             </div>
-            <p className="text-xs text-nyx-muted mt-1">{t.statement.subtitle}</p>
+            <p className="text-xs sm:text-sm text-nyx-muted mt-1">{t.statement.subtitle}</p>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
-            <label
-              htmlFor="statement-account"
-              className="text-xs text-nyx-muted font-mono whitespace-nowrap"
-            >
-              {t.statement.accountFilterLabel}
-            </label>
-            <AccountSelect
-              id="statement-account"
-              value={selectedAccountId}
-              onChange={setChosenAccountId}
-              accounts={accounts}
-              size="sm"
-              className="w-full sm:w-auto sm:min-w-[280px]"
-            />
-          </div>
+          {page && (
+            <div className="hidden sm:flex flex-col items-end justify-end gap-0.5">
+              <span className="text-xs text-nyx-muted">{t.statement.currentBalance}</span>
+              <span className="text-xl font-semibold text-white font-sans tabular-nums">
+                {hideSensitiveData ? (
+                  <span className="tracking-widest text-nyx-muted select-none">••••••</span>
+                ) : (
+                  formatMoney(page.balance, page.currency)
+                )}
+              </span>
+            </div>
+          )}
         </div>
 
-        {page && (
-          <div className="flex items-baseline justify-between pt-1">
-            <span className="text-xs text-nyx-muted">{t.statement.currentBalance}</span>
-            <span className="text-lg font-semibold font-sans tabular-nums text-nyx-text">
-              {hideSensitiveData ? (
-                <span className="tracking-widest text-nyx-muted select-none">••••••</span>
-              ) : (
-                formatMoney(page.balance, page.currency)
-              )}
-            </span>
-          </div>
-        )}
+        <AccountSelect
+          id="statement-account"
+          value={selectedAccountId}
+          onChange={setChosenAccountId}
+          accounts={accounts}
+          aria-label={t.statement.accountFilterLabel}
+          className="w-full"
+        />
+      </div>
 
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3 border-t border-nyx-border/60">
-          <div className="relative flex-1 max-w-sm">
-            <SearchIcon size={14} className="absolute left-3 top-2.5 text-nyx-muted" />
-            <label htmlFor="statement-search" className="sr-only">
-              {t.statement.searchPlaceholder}
-            </label>
-            <input
-              id="statement-search"
-              type="text"
-              value={searchQuery}
-              onChange={event => setSearchQuery(event.target.value)}
-              placeholder={t.statement.searchPlaceholder}
-              className="w-full h-8 pl-8 pr-3 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text focus:border-nyx-highlight focus:outline-none"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <div
-              className="flex flex-wrap items-center gap-1.5"
-              role="group"
-              aria-label={t.statement.periodFilterLabel}
+      {/* Mobile-First Search & Filters */}
+      <div className="flex flex-col gap-3">
+        {/* Search Input */}
+        <div className="relative">
+          <SearchIcon
+            size={15}
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-nyx-muted pointer-events-none"
+          />
+          <label htmlFor="statement-search" className="sr-only">
+            {t.statement.searchPlaceholder}
+          </label>
+          <input
+            id="statement-search"
+            type="text"
+            value={searchQuery}
+            onChange={event => setSearchQuery(event.target.value)}
+            placeholder={t.statement.searchPlaceholder}
+            className="w-full h-11 pl-10 pr-9 rounded-xl bg-[#131426] border border-white/[0.08] text-sm text-white placeholder:text-nyx-muted/60 focus:border-nyx-highlight focus:outline-none transition"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-nyx-muted hover:text-white transition"
+              aria-label={t.statement.close}
             >
-              <span className="text-xs text-nyx-muted font-mono shrink-0 mr-1">
-                {t.statement.periodFilterLabel}
-              </span>
-              {periods.map(([value, label]) => (
+              <CloseIcon size={14} />
+            </button>
+          )}
+        </div>
+
+        {/* Sliding Segmented Control for Flow */}
+        <div
+          className="relative grid grid-cols-3 p-1 rounded-2xl bg-[#141526] border border-white/[0.07]"
+          role="group"
+          aria-label={t.statement.flowFilterLabel}
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-xl bg-[#222340] border border-white/[0.09] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            style={{ transform: `translateX(${flowIndex * 100}%)` }}
+          />
+          <button
+            type="button"
+            aria-pressed={flowFilter === 'all'}
+            onClick={() => setFlowFilter('all')}
+            className={`relative z-10 h-9 rounded-xl text-xs font-medium transition-colors duration-200 ${
+              flowFilter === 'all' ? 'text-white font-semibold' : 'text-nyx-muted hover:text-white'
+            }`}
+          >
+            {t.statement.allTypes}
+          </button>
+          <button
+            type="button"
+            aria-pressed={flowFilter === 'inflow'}
+            onClick={() => setFlowFilter('inflow')}
+            className={`relative z-10 h-9 rounded-xl text-xs font-medium transition-colors duration-200 ${
+              flowFilter === 'inflow'
+                ? 'text-emerald-400 font-semibold'
+                : 'text-nyx-muted hover:text-white'
+            }`}
+          >
+            {t.statement.inflow}
+          </button>
+          <button
+            type="button"
+            aria-pressed={flowFilter === 'outflow'}
+            onClick={() => setFlowFilter('outflow')}
+            className={`relative z-10 h-9 rounded-xl text-xs font-medium transition-colors duration-200 ${
+              flowFilter === 'outflow'
+                ? 'text-rose-400 font-semibold'
+                : 'text-nyx-muted hover:text-white'
+            }`}
+          >
+            {t.statement.outflow}
+          </button>
+        </div>
+
+        {/* Period Pills + Count */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div
+            className="flex items-center gap-1.5 overflow-x-auto"
+            role="group"
+            aria-label={t.statement.periodFilterLabel}
+          >
+            {periods.map(([value, label]) => {
+              const active = periodFilter === value;
+              return (
                 <button
                   key={value}
                   type="button"
-                  aria-pressed={periodFilter === value}
+                  aria-pressed={active}
                   onClick={() => setPeriodFilter(value)}
-                  className={filterButton(periodFilter === value)}
+                  className={`h-8 px-3 rounded-full text-xs font-medium border transition shrink-0 active:scale-95 ${
+                    active
+                      ? 'bg-nyx-highlight/15 border-nyx-highlight/45 text-white font-semibold'
+                      : 'bg-[#131426] border-white/[0.07] text-nyx-muted hover:text-white'
+                  }`}
                 >
                   {label}
                 </button>
-              ))}
-            </div>
-
-            <div
-              className="flex flex-wrap items-center gap-1.5"
-              role="group"
-              aria-label={t.statement.flowFilterLabel}
-            >
-              <span className="text-xs text-nyx-muted font-mono shrink-0 mr-1">
-                {t.statement.flowFilterLabel}
-              </span>
-              <button
-                type="button"
-                aria-pressed={flowFilter === 'all'}
-                onClick={() => setFlowFilter('all')}
-                className={filterButton(flowFilter === 'all')}
-              >
-                {t.statement.allTypes}
-              </button>
-              <button
-                type="button"
-                aria-pressed={flowFilter === 'inflow'}
-                onClick={() => setFlowFilter('inflow')}
-                className={filterButton(flowFilter === 'inflow', 'in')}
-              >
-                {t.statement.inflow}
-              </button>
-              <button
-                type="button"
-                aria-pressed={flowFilter === 'outflow'}
-                onClick={() => setFlowFilter('outflow')}
-                className={filterButton(flowFilter === 'outflow', 'out')}
-              >
-                {t.statement.outflow}
-              </button>
-            </div>
+              );
+            })}
           </div>
-        </div>
-      </div>
 
-      <div className="flex items-center justify-between px-1 text-xs text-nyx-muted font-mono">
-        <span>{t.statement.showingTransactions(visibleItems.length)}</span>
+          <span className="text-xs text-nyx-muted tabular-nums">
+            {t.statement.showingTransactions(visibleItems.length)}
+          </span>
+        </div>
       </div>
 
       {error && (
         <div
           role="alert"
-          className="p-3 rounded-lg border text-xs bg-[#2d1622] border-[#5e223f] text-[#f87171]"
+          className="p-3.5 rounded-xl border text-xs bg-[#2d1622] border-[#5e223f] text-[#f87171]"
         >
           {error}
         </div>
       )}
 
+      {/* Statement Entries List */}
       {loading && items.length === 0 ? (
-        <div className="flex flex-col gap-2.5 animate-pulse" aria-busy="true">
+        <div
+          className="rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] p-4 flex flex-col gap-3 animate-pulse"
+          aria-busy="true"
+        >
           {[1, 2, 3, 4].map(placeholder => (
-            <div
-              key={placeholder}
-              className="h-16 rounded-xl bg-nyx-card border border-nyx-border"
-            />
+            <div key={placeholder} className="h-14 rounded-xl bg-white/[0.04]" />
           ))}
         </div>
       ) : visibleItems.length === 0 ? (
-        <div className="p-12 rounded-xl bg-nyx-card border border-nyx-border text-center text-xs text-nyx-muted flex flex-col items-center justify-center gap-2">
-          <ReceiptIcon size={24} className="text-nyx-muted opacity-40" />
+        <div className="p-10 rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] text-center text-xs text-nyx-muted flex flex-col items-center justify-center gap-2.5">
+          <ReceiptIcon size={24} className="text-nyx-muted opacity-50" />
           <span>{t.statement.emptyResults}</span>
         </div>
       ) : (
-        <ul className="flex flex-col gap-2.5">
-          {visibleItems.map(entry => {
-            const isInflow = entry.direction === 'credit';
-            return (
-              <li
-                key={entry.id}
-                className="p-4 rounded-xl bg-nyx-card border border-nyx-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-nyx-highlight/30 transition group"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
-                      isInflow
-                        ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
-                        : 'bg-nyx-sidebar border-nyx-border text-nyx-muted group-hover:text-nyx-text'
-                    }`}
-                    aria-hidden="true"
-                  >
-                    {isInflow ? <ArrowDownLeftIcon size={18} /> : <ArrowUpRightIcon size={18} />}
-                  </div>
+        <div className="rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] overflow-hidden">
+          <ul className="divide-y divide-white/[0.06]">
+            {visibleItems.map(entry => {
+              const isInflow = entry.direction === 'credit';
+              const primaryLabel = entry.counterparty
+                ? entry.counterparty.name
+                : entry.description || t.statement.kinds[entry.kind];
 
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-nyx-text truncate flex items-center gap-2">
-                      <span>{t.statement.kinds[entry.kind]}</span>
-                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-nyx-sidebar border border-nyx-border text-nyx-muted">
-                        {isInflow ? t.statement.receivedBadge : t.statement.sentBadge}
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-nyx-muted mt-0.5 truncate">
-                      {entry.counterparty
-                        ? `${isInflow ? t.statement.fromPrefix : t.statement.toPrefix}${entry.counterparty.name}${
-                            entry.counterparty.accountNumber
-                              ? ` · ${entry.counterparty.accountNumber}`
-                              : ''
-                          }`
-                        : entry.description}
-                    </div>
-                    <div className="text-[11px] text-nyx-muted font-mono mt-0.5">
-                      {new Date(entry.postedAt).toLocaleString()}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-nyx-border/40">
-                  <div className="text-left sm:text-right">
+              return (
+                <li
+                  key={entry.id}
+                  className="px-4 py-3.5 sm:px-5 sm:py-4 flex items-start justify-between gap-3 hover:bg-white/[0.025] transition-colors"
+                >
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
                     <div
-                      className={`text-sm font-semibold font-sans tabular-nums ${
+                      className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                        isInflow
+                          ? 'bg-emerald-500/12 text-emerald-400'
+                          : 'bg-white/[0.06] text-nyx-muted'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {isInflow ? <ArrowDownLeftIcon size={17} /> : <ArrowUpRightIcon size={17} />}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-semibold text-white truncate">
+                        {primaryLabel}
+                      </div>
+                      <div className="text-xs text-nyx-muted truncate mt-0.5">
+                        {t.statement.kinds[entry.kind]} · {formatShortDate(entry.postedAt)}
+                      </div>
+                      <div className="text-[11px] text-nyx-muted/75 tabular-nums mt-1">
+                        {t.statement.balanceAfter}:{' '}
+                        {hideSensitiveData
+                          ? '••••••'
+                          : formatMoney(entry.balanceAfter, entry.currency)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-end shrink-0 text-right">
+                    <span
+                      className={`text-sm font-semibold font-sans tabular-nums whitespace-nowrap ${
                         hideSensitiveData
                           ? 'text-nyx-muted tracking-widest select-none'
                           : isInflow
                             ? 'text-emerald-400'
-                            : 'text-nyx-text'
+                            : 'text-white'
                       }`}
                     >
                       {hideSensitiveData ? (
@@ -303,28 +361,22 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
                           {formatMoney(entry.amount, entry.currency)}
                         </>
                       )}
-                    </div>
-                    <div className="text-[10px] font-mono text-nyx-muted mt-0.5">
-                      {t.statement.balanceAfter}:{' '}
-                      {hideSensitiveData
-                        ? '••••••'
-                        : formatMoney(entry.balanceAfter, entry.currency)}
-                    </div>
-                  </div>
+                    </span>
 
-                  <button
-                    type="button"
-                    onClick={() => setSelectedEntry(entry)}
-                    className="text-xs font-medium text-nyx-highlight hover:text-white transition-colors flex items-center gap-1.5 shrink-0"
-                  >
-                    <ReceiptIcon size={13} />
-                    <span>{t.statement.viewReceipt}</span>
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedEntry(entry)}
+                      className="mt-1.5 text-[11px] font-medium text-nyx-highlight hover:text-white transition-colors inline-flex items-center gap-1"
+                    >
+                      <ReceiptIcon size={12} />
+                      <span>{t.statement.viewReceipt}</span>
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
       {statement.hasNextPage && (
@@ -332,57 +384,47 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
           type="button"
           disabled={loading}
           onClick={() => void statement.fetchNextPage()}
-          className="self-center px-4 py-2 rounded-lg bg-nyx-sidebar hover:bg-nyx-border border border-nyx-border text-xs font-medium text-nyx-text transition disabled:opacity-50"
+          className="w-full sm:w-auto sm:self-center h-11 px-5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-xs font-semibold text-white transition active:scale-[0.98] disabled:opacity-50"
         >
           {statement.isFetchingNextPage ? t.statement.loading : t.statement.loadMore}
         </button>
       )}
 
+      {/* Receipt Modal */}
       {selectedEntry && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in overscroll-none"
           onClick={() => setSelectedEntry(null)}
           role="dialog"
           aria-modal="true"
           aria-labelledby="receipt-title"
         >
           <div
-            className="w-full max-w-lg rounded-2xl bg-[#121222] border border-nyx-border shadow-2xl p-6 flex flex-col gap-5 text-nyx-text max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-md rounded-2xl bg-[#141526] border border-white/[0.1] shadow-2xl p-5 sm:p-6 flex flex-col gap-5 text-nyx-text max-h-[90dvh] overflow-y-auto overscroll-contain"
             onClick={event => event.stopPropagation()}
             id="printable-receipt"
           >
-            <div className="flex items-start justify-between pb-4 border-b border-nyx-border/70">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-nyx-card border border-nyx-border flex items-center justify-center text-nyx-highlight font-mono font-bold text-base">
-                  N
-                </div>
-                <div>
-                  <h3
-                    id="receipt-title"
-                    className="text-sm font-bold tracking-wider text-nyx-text uppercase font-mono"
-                  >
-                    {t.statement.kinds[selectedEntry.kind]}
-                  </h3>
-                  <p className="text-[11px] text-nyx-muted font-mono">
-                    {t.statement.receiptSubtitle}
-                  </p>
-                </div>
+            <div className="flex items-start justify-between gap-3 pb-4 border-b border-white/[0.07]">
+              <div className="flex flex-col gap-1">
+                <NyxLogo height={18} variant="wordmark" />
+                <h2 id="receipt-title" className="text-base font-semibold text-white mt-1">
+                  {t.statement.kinds[selectedEntry.kind]}
+                </h2>
+                <p className="text-xs text-nyx-muted">{t.statement.receiptSubtitle}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedEntry(null)}
-                className="p-1 rounded-lg text-nyx-muted hover:text-nyx-text transition print:hidden"
+                className="p-1.5 rounded-lg text-nyx-muted hover:text-white hover:bg-white/[0.06] transition print:hidden"
                 aria-label={t.statement.close}
               >
                 <CloseIcon size={16} />
               </button>
             </div>
 
-            <div className="p-4 rounded-xl bg-nyx-card border border-nyx-border text-center flex flex-col items-center justify-center gap-1">
-              <span className="text-[11px] text-nyx-muted uppercase font-mono tracking-wider">
-                {t.statement.amount}
-              </span>
-              <div className="text-3xl font-bold text-nyx-text font-sans tabular-nums">
+            <div className="text-center flex flex-col items-center justify-center gap-2 py-2">
+              <span className="text-xs text-nyx-muted">{t.statement.amount}</span>
+              <div className="text-3xl font-semibold text-white font-sans tabular-nums tracking-tight">
                 {hideSensitiveData ? (
                   <span className="tracking-widest text-nyx-muted select-none">••••••</span>
                 ) : (
@@ -392,23 +434,23 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
                   </>
                 )}
               </div>
-              <div className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 font-mono mt-1">
+              <div className="inline-flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/10 px-3 py-0.5 rounded-full border border-emerald-500/20 font-medium">
                 <CheckIcon size={13} />
                 <span>{t.statement.postedInLedger}</span>
               </div>
             </div>
 
-            <dl className="p-4 rounded-xl bg-nyx-sidebar/60 border border-nyx-border/70 flex flex-col gap-3 text-xs font-mono">
-              <div className="flex justify-between gap-4 pb-2 border-b border-nyx-border/40">
+            <dl className="divide-y divide-white/[0.06] border-t border-white/[0.07] text-xs">
+              <div className="flex justify-between gap-4 py-3">
                 <dt className="text-nyx-muted">{t.statement.date}</dt>
-                <dd className="text-nyx-text font-medium text-right">
+                <dd className="text-white font-medium text-right tabular-nums">
                   {new Date(selectedEntry.postedAt).toLocaleString()}
                 </dd>
               </div>
               {selectedEntry.counterparty && (
-                <div className="flex justify-between gap-4 pb-2 border-b border-nyx-border/40">
+                <div className="flex justify-between gap-4 py-3">
                   <dt className="text-nyx-muted">{t.statement.counterparty}</dt>
-                  <dd className="text-nyx-text font-medium text-right">
+                  <dd className="text-white font-medium text-right">
                     {selectedEntry.counterparty.name}
                     {selectedEntry.counterparty.accountNumber
                       ? ` · ${selectedEntry.counterparty.accountNumber}`
@@ -416,46 +458,41 @@ export function StatementManager({ accounts }: StatementManagerProps): React.JSX
                   </dd>
                 </div>
               )}
-              <div className="flex justify-between gap-4 pb-2 border-b border-nyx-border/40">
+              <div className="flex justify-between gap-4 py-3">
                 <dt className="text-nyx-muted">{t.statement.description}</dt>
-                <dd className="text-nyx-text font-medium text-right">
-                  {selectedEntry.description}
-                </dd>
+                <dd className="text-white font-medium text-right">{selectedEntry.description}</dd>
               </div>
-              <div className="flex justify-between gap-4 pb-2 border-b border-nyx-border/40">
+              <div className="flex justify-between gap-4 py-3">
                 <dt className="text-nyx-muted">{t.statement.balanceAfter}</dt>
-                <dd className="text-nyx-text font-medium text-right">
+                <dd className="text-white font-medium text-right tabular-nums">
                   {hideSensitiveData
                     ? '••••••'
                     : formatMoney(selectedEntry.balanceAfter, selectedEntry.currency)}
                 </dd>
               </div>
-              <div className="flex flex-col gap-1 pt-1">
-                <dt className="text-nyx-muted flex items-center gap-1">
-                  <ShieldCheckIcon size={14} className="text-emerald-400" />
-                  {t.statement.digitalAuth}
-                </dt>
-                <dd className="text-[10px] text-nyx-muted break-all bg-nyx-background/60 p-2 rounded border border-nyx-border/50">
+              <div className="flex flex-col gap-1.5 pt-3">
+                <dt className="text-nyx-muted">{t.statement.digitalAuth}</dt>
+                <dd className="text-[11px] font-mono text-nyx-muted break-all">
                   {selectedEntry.transactionId.toUpperCase()}
                 </dd>
               </div>
             </dl>
 
-            <div className="flex items-center justify-end gap-3 pt-2 border-t border-nyx-border/60 print:hidden">
+            <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-white/[0.07] print:hidden">
               <button
                 type="button"
                 onClick={() => setSelectedEntry(null)}
-                className="px-4 py-2 rounded-lg text-xs font-medium bg-nyx-sidebar hover:bg-nyx-border border border-nyx-border text-nyx-text transition active:scale-95"
+                className="h-11 px-4 rounded-xl text-xs font-medium bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-white transition active:scale-[0.98]"
               >
                 {t.statement.close}
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="px-4 py-2 rounded-lg text-xs font-semibold bg-nyx-primary hover:bg-nyx-primary-hover text-white transition active:scale-95 flex items-center gap-1.5 shadow-lg shadow-nyx-primary/30"
+                className="h-11 px-4 rounded-xl text-xs font-semibold bg-nyx-primary hover:bg-nyx-primary-hover text-white transition active:scale-[0.98] flex items-center justify-center gap-1.5"
               >
                 <PrinterIcon size={14} />
-                <span>{t.statement.printOrSavePdf}</span>
+                <span className="truncate">{t.statement.printOrSavePdf}</span>
               </button>
             </div>
           </div>
