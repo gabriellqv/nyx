@@ -2,23 +2,21 @@
 
 import React, { useId, useMemo, useState } from 'react';
 import { useI18n } from '../../lib/i18n';
-import { usePrivacy } from '../../lib/privacy';
 import { describeError, newIdempotencyKey } from '../../lib/api';
 import { parseMajorAmountToMinorUnits } from '../../lib/money';
 import { useAccounts, useCreateTransfer } from '../../lib/queries';
 import { useNotice } from '../shell/notice';
 import { AccountSelect } from '../account-select';
 import { FieldError } from '../field-error';
-import { ChevronDownIcon, ChevronUpIcon } from '../icons';
+import { TransferIcon } from '../icons';
 
 const AMOUNT_PRESETS = ['10.00', '50.00', '100.00', '250.00'];
 
 /**
- * Transfer between two accounts, with a preview of the debit and credit legs it will post.
+ * Mobile-first transfer flow between accounts with swap control and instant fee summary.
  */
 export function TransferForm(): React.JSX.Element {
   const { t, formatMoney } = useI18n();
-  const { hideSensitiveData } = usePrivacy();
   const { showNotice, clearNotice } = useNotice();
   const { data: accounts = [] } = useAccounts();
   const createTransfer = useCreateTransfer();
@@ -41,7 +39,7 @@ export function TransferForm(): React.JSX.Element {
   const sourceAccount = accounts.find(account => account.id === sourceAccountId);
   const destinationAccount = accounts.find(account => account.id === destinationAccountId);
   const currency = sourceAccount?.currency ?? 'BRL';
-  const previewMinorUnits = parseMajorAmountToMinorUnits(amount, currency) ?? '0';
+  const currencySymbol = currency === 'BRL' ? 'R$' : '$';
 
   // One idempotency key per user intent: retrying the same form reuses it, so a request that
   // timed out but succeeded on the server is not executed a second time.
@@ -49,6 +47,12 @@ export function TransferForm(): React.JSX.Element {
     () => newIdempotencyKey('tx'),
     [sourceAccountId, destinationAccountId, amount, description, nonce],
   );
+
+  const handleSwapAccounts = (): void => {
+    if (!sourceAccountId || !destinationAccountId) return;
+    setSelectedSourceId(destinationAccountId);
+    setSelectedDestinationId(sourceAccountId);
+  };
 
   const handleSubmit = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
@@ -78,6 +82,8 @@ export function TransferForm(): React.JSX.Element {
         ...(description.trim() ? { description: description.trim() } : {}),
       });
       setNonce(value => value + 1);
+      setAmount('');
+      setDescription('');
       showNotice({
         type: 'ok',
         message: t.notices.transferSuccess(
@@ -95,21 +101,30 @@ export function TransferForm(): React.JSX.Element {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-      <div className="p-5 rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] flex flex-col gap-4">
-        <div>
-          <h2 id="transfer-form-title" className="text-base font-semibold text-nyx-text">
+    <div className="max-w-xl mx-auto w-full flex flex-col gap-5">
+      {/* Flat Mobile-First Header */}
+      <div>
+        <div className="flex items-center gap-2.5">
+          <TransferIcon size={22} className="text-nyx-highlight shrink-0" />
+          <h1
+            id="transfer-form-title"
+            className="text-xl sm:text-2xl font-semibold text-white tracking-tight"
+          >
             {t.transfers.terminalTitle}
-          </h2>
-          <p className="text-xs text-nyx-muted mt-0.5">{t.transfers.terminalSubtitle}</p>
+          </h1>
         </div>
+        <p className="text-xs sm:text-sm text-nyx-muted mt-1">{t.transfers.terminalSubtitle}</p>
+      </div>
 
-        <form
-          onSubmit={handleSubmit}
-          noValidate
-          className="flex flex-col gap-4"
-          aria-labelledby="transfer-form-title"
-        >
+      {/* Main Transfer Card */}
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        aria-labelledby="transfer-form-title"
+        className="p-4 sm:p-5 rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] flex flex-col gap-4"
+      >
+        {/* Source & Destination Accounts with Swap */}
+        <div className="flex flex-col gap-3">
           <div>
             <label
               htmlFor={sourceSelectId}
@@ -123,6 +138,35 @@ export function TransferForm(): React.JSX.Element {
               onChange={setSelectedSourceId}
               accounts={accounts}
             />
+          </div>
+
+          <div className="relative flex items-center justify-center my-0.5">
+            <div className="h-px w-full bg-white/[0.06]" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={handleSwapAccounts}
+              disabled={accounts.length < 2}
+              aria-label="Inverter contas"
+              title="Inverter contas"
+              className="absolute w-8 h-8 rounded-full bg-[#15162c] hover:bg-[#1d1f3a] border border-white/[0.1] hover:border-nyx-highlight/50 text-nyx-muted hover:text-white flex items-center justify-center transition active:scale-95 disabled:opacity-40"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M7 4v16" />
+                <path d="m3 8 4-4 4 4" />
+                <path d="M17 20V4" />
+                <path d="m13 16 4 4 4-4" />
+              </svg>
+            </button>
           </div>
 
           <div>
@@ -139,166 +183,94 @@ export function TransferForm(): React.JSX.Element {
               accounts={accounts}
             />
           </div>
+        </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor={amountInputId} className="block text-xs font-medium text-nyx-muted">
-                {t.transfers.amountLabel}
-              </label>
-              <span className="text-[11px] text-nyx-muted font-mono">{currency}</span>
-            </div>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-sans font-medium text-nyx-muted select-none">
-                {currency === 'BRL' ? 'R$' : '$'}
-              </span>
-              <input
-                id={amountInputId}
-                type="number"
-                step="0.01"
-                min="0.01"
-                placeholder="0,00"
-                value={amount}
-                onChange={event => {
-                  setAmount(event.target.value);
-                  if (amountError) setAmountError(null);
-                }}
-                aria-invalid={Boolean(amountError)}
-                className={`w-full h-10 pl-9 pr-8 rounded-xl bg-[#121324] border text-xs text-white tabular-nums font-sans focus:outline-none transition ${
-                  amountError
-                    ? 'border-rose-500/70 focus:border-rose-400'
-                    : 'border-white/[0.08] focus:border-nyx-highlight'
-                }`}
-              />
-              <div className="absolute right-1 top-1/2 -translate-y-1/2 flex flex-col -space-y-0.5">
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => {
-                    const current = parseFloat(amount || '0');
-                    setAmount((current + 10).toFixed(2));
-                  }}
-                  className="p-1 hover:text-white text-nyx-muted hover:bg-white/[0.06] rounded transition active:scale-95"
-                  title="Aumentar valor"
-                  aria-label="Aumentar valor"
-                >
-                  <ChevronUpIcon size={12} />
-                </button>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => {
-                    const current = parseFloat(amount || '0');
-                    if (current > 0) {
-                      setAmount(Math.max(0, current - 10).toFixed(2));
-                    }
-                  }}
-                  className="p-1 hover:text-white text-nyx-muted hover:bg-white/[0.06] rounded transition active:scale-95"
-                  title="Diminuir valor"
-                  aria-label="Diminuir valor"
-                >
-                  <ChevronDownIcon size={12} />
-                </button>
-              </div>
-            </div>
-            <FieldError message={amountError} />
-            <div className="flex flex-wrap gap-2 mt-2.5">
-              {AMOUNT_PRESETS.map(preset => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setAmount(preset)}
-                  className="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] hover:border-nyx-highlight/30 text-xs font-sans tabular-nums text-nyx-text transition active:scale-95"
-                >
-                  {formatMoney(parseMajorAmountToMinorUnits(preset, currency) ?? '0', currency)}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor={descriptionInputId}
-              className="block text-xs font-medium text-nyx-muted mb-1.5"
-            >
-              {t.transfers.descriptionLabel}
+        {/* Amount Input + Presets */}
+        <div className="pt-4 border-t border-white/[0.06]">
+          <div className="flex items-center justify-between mb-2">
+            <label htmlFor={amountInputId} className="block text-xs font-medium text-nyx-muted">
+              {t.transfers.amountLabel}
             </label>
+            <span className="text-[11px] text-nyx-muted font-mono">{currency}</span>
+          </div>
+          <div className="relative">
+            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-base font-medium text-nyx-muted select-none">
+              {currencySymbol}
+            </span>
             <input
-              id={descriptionInputId}
-              type="text"
-              maxLength={255}
-              value={description}
-              onChange={event => setDescription(event.target.value)}
-              className="w-full h-10 px-3 rounded-xl bg-[#121324] border border-white/[0.08] text-xs text-white focus:outline-none focus:border-nyx-highlight transition"
+              id={amountInputId}
+              type="number"
+              step="0.01"
+              min="0.01"
+              inputMode="decimal"
+              placeholder="0,00"
+              value={amount}
+              onChange={event => {
+                setAmount(event.target.value);
+                if (amountError) setAmountError(null);
+              }}
+              aria-invalid={Boolean(amountError)}
+              className={`w-full h-14 pl-12 pr-4 rounded-xl bg-[#111222] border text-2xl font-semibold text-white tabular-nums placeholder:text-nyx-muted/50 focus:outline-none transition ${
+                amountError
+                  ? 'border-rose-500/70 focus:border-rose-400'
+                  : 'border-white/[0.08] focus:border-nyx-highlight'
+              }`}
             />
           </div>
+          <FieldError message={amountError} />
 
-          <button
-            type="submit"
-            disabled={createTransfer.isPending || accounts.length < 2}
-            className="w-full h-10 rounded bg-nyx-primary hover:bg-nyx-primary-hover text-white text-xs font-semibold transition disabled:opacity-50 mt-2"
-          >
-            {createTransfer.isPending ? t.transfers.executing : t.transfers.executeButton}
-          </button>
-        </form>
-      </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
+            {AMOUNT_PRESETS.map(preset => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => {
+                  setAmount(preset);
+                  if (amountError) setAmountError(null);
+                }}
+                className="h-9 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.07] text-xs font-medium text-nyx-text hover:text-white tabular-nums transition active:scale-95"
+              >
+                {formatMoney(parseMajorAmountToMinorUnits(preset, currency) ?? '0', currency)}
+              </button>
+            ))}
+          </div>
+        </div>
 
-      <div className="p-5 rounded bg-nyx-card border border-nyx-border flex flex-col gap-4">
+        {/* Optional Description */}
         <div>
-          <h2 className="text-base font-semibold text-nyx-text">{t.transfers.previewTitle}</h2>
-          <p className="text-xs text-nyx-muted mt-0.5">{t.transfers.terminalSubtitle}</p>
+          <label
+            htmlFor={descriptionInputId}
+            className="block text-xs font-medium text-nyx-muted mb-1.5"
+          >
+            {t.transfers.descriptionLabel}
+          </label>
+          <input
+            id={descriptionInputId}
+            type="text"
+            maxLength={255}
+            value={description}
+            onChange={event => setDescription(event.target.value)}
+            className="w-full h-11 px-3.5 rounded-xl bg-[#111222] border border-white/[0.08] text-sm text-white placeholder:text-nyx-muted/50 focus:outline-none focus:border-nyx-highlight transition"
+          />
         </div>
 
-        <div className="flex flex-col gap-3">
-          <div className="p-3.5 rounded bg-nyx-sidebar border border-nyx-border flex items-center justify-between">
-            <div>
-              <div className="text-xs font-semibold text-[#f87171]">{t.transfers.debitTitle}</div>
-              <div className="text-xs text-nyx-text mt-0.5">
-                {sourceAccount
-                  ? hideSensitiveData
-                    ? `••••${sourceAccount.accountNumber.slice(-4)}`
-                    : sourceAccount.accountNumber
-                  : t.transfers.originLabel}
-              </div>
-              <div className="text-[11px] text-nyx-muted">{t.transfers.debitLeg}</div>
-            </div>
-            <div className="text-right">
-              <div className="text-sm font-semibold text-[#f87171] tabular-nums">
-                - {formatMoney(previewMinorUnits, currency)}
-              </div>
-              <div className="text-[11px] text-nyx-muted">{t.transfers.postedImmediately}</div>
-            </div>
+        {/* Compact Fee & Speed Row */}
+        <div className="flex items-center justify-between pt-3.5 border-t border-white/[0.06] text-xs">
+          <div className="flex items-center gap-2 text-nyx-muted">
+            <span>{t.transfers.feeLabel}</span>
+            <span className="text-emerald-400 font-semibold">{t.transfers.feeFree}</span>
           </div>
-
-          <div className="p-3.5 rounded bg-nyx-sidebar border border-nyx-border flex items-center justify-between">
-            <div>
-              <div className="text-xs font-semibold text-[#4ade80]">{t.transfers.creditTitle}</div>
-              <div className="text-xs text-nyx-text mt-0.5">
-                {destinationAccount
-                  ? hideSensitiveData
-                    ? `••••${destinationAccount.accountNumber.slice(-4)}`
-                    : destinationAccount.accountNumber
-                  : t.transfers.destinationLabel}
-              </div>
-              <div className="text-[11px] text-nyx-muted">{t.transfers.creditLeg}</div>
-            </div>
-            <div className="text-right">
-              <div className="text-sm font-semibold text-[#4ade80] tabular-nums">
-                + {formatMoney(previewMinorUnits, currency)}
-              </div>
-              <div className="text-[11px] text-nyx-muted">{t.transfers.postedImmediately}</div>
-            </div>
-          </div>
-
-          <div className="p-3 rounded bg-nyx-background border border-nyx-border flex items-center justify-between text-xs">
-            <span className="text-nyx-muted">{t.transfers.feeLabel}</span>
-            <span className="text-[#4ade80] font-semibold tabular-nums">{t.transfers.feeFree}</span>
-          </div>
-
-          <div className="text-xs text-nyx-muted leading-relaxed">
-            {t.transfers.atomicInvariantNotice}
-          </div>
+          <span className="text-nyx-muted">{t.transfers.postedImmediately}</span>
         </div>
-      </div>
+
+        <button
+          type="submit"
+          disabled={createTransfer.isPending || accounts.length < 2}
+          className="w-full h-12 rounded-xl bg-nyx-primary hover:bg-nyx-primary-hover text-white text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50"
+        >
+          {createTransfer.isPending ? t.transfers.executing : t.transfers.executeButton}
+        </button>
+      </form>
     </div>
   );
 }
