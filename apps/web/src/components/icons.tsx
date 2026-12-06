@@ -520,15 +520,16 @@ export function KeyIcon({ className = '', size = 16, ...props }: IconProps): Rea
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
       {...props}
     >
-      <path d="m21 2-2 2m-1.5 1.5L14 9l-3-3L8 9" />
-      <path d="m15.5 7.5 3 3L22 7l-3-3" />
-      <circle cx="7.5" cy="15.5" r="5.5" />
+      <circle cx="7.5" cy="15.5" r="4.5" />
+      <path d="m10.7 12.3 8.8-8.8" />
+      <path d="m15.5 7.5 2.5 2.5" />
+      <path d="m18 5 2 2" />
     </svg>
   );
 }
