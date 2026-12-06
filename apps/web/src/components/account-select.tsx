@@ -90,7 +90,7 @@ export function AccountSelect({
     setIsOpen(false);
   };
 
-  const heightClass = size === 'sm' ? 'h-8 px-2.5 text-xs' : 'h-10 px-3 text-xs';
+  const heightClass = size === 'sm' ? 'h-9 px-3 text-xs' : 'h-11 px-3.5 text-xs';
   const selectedCategory = selectedAccount ? getCategoryInfo(selectedAccount.type, t) : null;
 
   return (
@@ -121,26 +121,26 @@ export function AccountSelect({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={ariaLabel}
-        className={`w-full rounded-xl bg-[#121324] border transition-all duration-150 flex items-center justify-between gap-2.5 text-left font-sans select-none ${heightClass} ${
+        className={`w-full border transition-colors duration-150 flex items-center justify-between gap-2.5 text-left font-sans select-none ${heightClass} ${
           isOpen
-            ? 'border-nyx-highlight ring-1 ring-nyx-highlight/30 text-white'
-            : 'border-white/[0.08] hover:border-nyx-highlight/40 text-nyx-text'
-        } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer active:scale-[0.99]'}`}
+            ? 'rounded-t-xl rounded-b-none bg-[#15162c] border-nyx-highlight/45 border-b-white/[0.07] text-white'
+            : 'rounded-xl bg-[#131426] border-white/[0.08] hover:border-white/[0.18] text-nyx-text'
+        } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
       >
         {selectedAccount ? (
           <div className="flex items-center gap-2 min-w-0 flex-1 truncate">
             {selectedCategory && (
-              <span className={`text-[11px] font-medium shrink-0 ${selectedCategory.color}`}>
+              <span className={`text-xs font-medium shrink-0 ${selectedCategory.color}`}>
                 {selectedCategory.label}
               </span>
             )}
-            <span className="text-nyx-muted text-[10px] select-none">·</span>
-            <span className="font-mono text-white text-xs truncate">
+            <span className="text-nyx-muted/50 text-[10px] select-none">•</span>
+            <span className="font-mono text-white/90 text-xs truncate">
               {hideSensitiveData
                 ? `••••${selectedAccount.accountNumber.slice(-4)}`
                 : selectedAccount.accountNumber}
             </span>
-            <span className="text-nyx-muted text-[11px] font-sans tabular-nums ml-auto shrink-0 font-medium">
+            <span className="text-white text-xs font-sans tabular-nums ml-auto shrink-0 font-semibold">
               {hideSensitiveData
                 ? '••••••'
                 : formatMoney(selectedAccount.balance, selectedAccount.currency)}
@@ -152,20 +152,22 @@ export function AccountSelect({
           </span>
         )}
 
-        <ChevronDownIcon
-          size={14}
-          className={`text-nyx-muted transition-transform duration-200 shrink-0 ${
-            isOpen ? 'rotate-180 text-nyx-highlight' : ''
-          }`}
-        />
+        <span className="w-4 flex items-center justify-center shrink-0">
+          <ChevronDownIcon
+            size={14}
+            className={`text-nyx-muted transition-transform duration-200 ${
+              isOpen ? 'rotate-180 text-nyx-highlight' : ''
+            }`}
+          />
+        </span>
       </button>
 
-      {/* Styled Custom Dropdown Menu */}
+      {/* Seamless Connected Dropdown Menu */}
       {isOpen && (
         <div
           role="listbox"
           tabIndex={-1}
-          className="absolute z-50 left-0 right-0 mt-1.5 rounded-xl bg-[#131428]/95 backdrop-blur-md border border-white/[0.12] shadow-2xl p-1.5 flex flex-col gap-1 max-h-60 overflow-y-auto animate-in fade-in-0 zoom-in-95 duration-100"
+          className="absolute z-50 top-full -mt-px left-0 right-0 rounded-b-xl rounded-t-none bg-[#15162c] border border-t-0 border-nyx-highlight/45 shadow-2xl shadow-black/50 p-1 flex flex-col gap-0.5 max-h-60 overflow-y-auto"
         >
           {accounts.map(account => {
             const isSelected = account.id === (selectedAccount?.id ?? value);
@@ -178,30 +180,30 @@ export function AccountSelect({
                 role="option"
                 aria-selected={isSelected}
                 onClick={() => handleSelect(account.id)}
-                className={`w-full px-3 py-2 rounded-lg flex items-center justify-between gap-3 text-left transition-colors duration-100 ${
+                className={`w-full px-2.5 py-2.5 rounded-lg flex items-center justify-between gap-2.5 text-left transition-colors duration-100 ${
                   isSelected
-                    ? 'bg-nyx-highlight/15 text-white border border-nyx-highlight/30'
-                    : 'text-nyx-text hover:bg-white/[0.06] hover:text-white border border-transparent'
+                    ? 'bg-white/[0.07] text-white'
+                    : 'text-nyx-text hover:bg-white/[0.04] hover:text-white'
                 }`}
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className={`text-[11px] font-medium shrink-0 ${category.color}`}>
+                <div className="flex items-center gap-2 min-w-0 flex-1 truncate">
+                  <span className={`text-xs font-medium shrink-0 ${category.color}`}>
                     {category.label}
                   </span>
-                  <span className="text-nyx-muted text-[10px] select-none">·</span>
-                  <span className="font-mono text-xs text-white truncate">
+                  <span className="text-nyx-muted/50 text-[10px] select-none">•</span>
+                  <span className="font-mono text-xs text-white/90 truncate">
                     {hideSensitiveData
                       ? `••••${account.accountNumber.slice(-4)}`
                       : account.accountNumber}
                   </span>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs font-semibold font-sans tabular-nums text-white/90">
+                  <span className="text-xs font-semibold font-sans tabular-nums text-white ml-auto shrink-0">
                     {hideSensitiveData ? '••••••' : formatMoney(account.balance, account.currency)}
                   </span>
-                  {isSelected && <CheckIcon size={14} className="text-nyx-highlight" />}
                 </div>
+
+                <span className="w-4 flex items-center justify-center shrink-0">
+                  {isSelected && <CheckIcon size={14} className="text-nyx-highlight" />}
+                </span>
               </button>
             );
           })}
