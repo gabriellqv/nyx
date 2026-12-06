@@ -17,7 +17,6 @@ import {
   CheckIcon,
   PlusIcon,
   CloseIcon,
-  SearchIcon,
 } from './icons';
 import { useI18n } from '../lib/i18n';
 import { usePrivacy } from '../lib/privacy';
@@ -29,6 +28,9 @@ import { AccountSelect } from './account-select';
 import { FieldError } from './field-error';
 
 const PIX_CURRENCY = 'BRL';
+const QUICK_AMOUNTS = ['20', '50', '100', '250'];
+const PIX_TABS = ['transfer', 'qr', 'keys'] as const;
+type PixTab = (typeof PIX_TABS)[number];
 
 interface PixManagerProps {
   accounts: AccountResponse[];
@@ -53,7 +55,7 @@ export function PixManager({
     [accounts],
   );
 
-  const [activeTab, setActiveTab] = useState<'transfer' | 'keys' | 'qr'>('transfer');
+  const [activeTab, setActiveTab] = useState<PixTab>('transfer');
   const [selectedAccountId, setSelectedAccountId] = useState<string>(pixAccounts[0]?.id ?? '');
 
   const [keys, setKeys] = useState<PixKeyResponse[]>([]);
@@ -71,6 +73,7 @@ export function PixManager({
   const [verifying, setVerifying] = useState(false);
 
   const [searchKeyInput, setSearchKeyInput] = useState('');
+  const [searchKeyError, setSearchKeyError] = useState<string | null>(null);
   const [searchingRecipient, setSearchingRecipient] = useState(false);
   const [recipient, setRecipient] = useState<ResolvePixKeyResponse | null>(null);
   const [transferAmount, setTransferAmount] = useState('');
@@ -223,7 +226,11 @@ export function PixManager({
 
   const resolveRecipient = async (key: string): Promise<void> => {
     const trimmed = key.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      setSearchKeyError(t.notices.requiredField);
+      return;
+    }
+    setSearchKeyError(null);
     setSearchingRecipient(true);
     setRecipient(null);
 
@@ -341,195 +348,227 @@ export function PixManager({
     setTimeout(() => setCopiedKey(null), 2500);
   };
 
-  const tabClass = (tab: 'transfer' | 'keys' | 'qr'): string =>
-    `flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition active:scale-95 ${
-      activeTab === tab
-        ? 'bg-nyx-highlight/15 text-nyx-highlight border border-nyx-highlight/30'
-        : 'text-nyx-muted hover:text-nyx-text hover:bg-nyx-card'
-    }`;
+  const keyTypeLabel = (type: PixKeyType): string => {
+    if (type === 'cpf') return t.pix.keyTypeCpf;
+    if (type === 'email') return t.pix.keyTypeEmail;
+    if (type === 'phone') return t.pix.keyTypePhone;
+    return t.pix.keyTypeRandom;
+  };
+
+  const keyTypeOptions: Array<{ value: PixKeyType; label: string }> = [
+    { value: 'cpf', label: t.pix.keyTypeCpf },
+    { value: 'email', label: t.pix.keyTypeEmail },
+    { value: 'phone', label: t.pix.keyTypePhone },
+    { value: 'random', label: t.pix.keyTypeRandom },
+  ];
+
+  const activeTabIndex = PIX_TABS.indexOf(activeTab);
 
   if (pixAccounts.length === 0) {
     return (
-      <div className="p-10 rounded-xl bg-nyx-card border border-nyx-border text-center text-xs text-nyx-muted flex flex-col items-center gap-2">
-        <PixIcon size={24} className="text-[#32BCAD]" />
+      <div className="max-w-xl mx-auto w-full p-10 rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] text-center text-xs text-nyx-muted flex flex-col items-center gap-3">
+        <PixIcon size={28} className="text-[#32BCAD]" />
         <span>{t.pix.noBrlAccounts}</span>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Account Selector & Navigation Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-nyx-card border border-nyx-border">
+    <div className="max-w-xl mx-auto w-full flex flex-col gap-5">
+      {/* Flat Mobile-First Header */}
+      <div className="flex flex-col gap-3.5">
         <div>
-          <div className="flex items-center gap-2">
-            <PixIcon size={20} className="text-[#32BCAD] shrink-0" />
-            <h2 className="text-sm font-semibold text-nyx-text">{t.pix.title}</h2>
+          <div className="flex items-center gap-2.5">
+            <PixIcon size={22} className="text-[#32BCAD] shrink-0" />
+            <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight">
+              {t.pix.title}
+            </h1>
           </div>
-          <p className="text-xs text-nyx-muted mt-1">{t.pix.subtitle}</p>
+          <p className="text-xs sm:text-sm text-nyx-muted mt-1">{t.pix.subtitle}</p>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
-          <label
-            htmlFor="pix-acc-select"
-            className="text-xs text-nyx-muted font-mono whitespace-nowrap"
-          >
-            {t.pix.originAccountLabel}:
-          </label>
-          <AccountSelect
-            id="pix-acc-select"
-            value={selectedAccount?.id ?? ''}
-            onChange={accountId => {
-              setSelectedAccountId(accountId);
-              setPendingVerification(null);
-            }}
-            accounts={pixAccounts}
-            size="sm"
-            className="w-full sm:w-auto sm:min-w-[280px]"
-          />
-        </div>
+        <AccountSelect
+          id="pix-acc-select"
+          value={selectedAccount?.id ?? ''}
+          onChange={accountId => {
+            setSelectedAccountId(accountId);
+            setPendingVerification(null);
+          }}
+          accounts={pixAccounts}
+          aria-label={t.pix.originAccountLabel}
+          className="w-full"
+        />
       </div>
 
+      {/* Single-Row Sliding Segmented Control */}
       <div
-        className="flex flex-wrap items-center gap-2 border-b border-nyx-border pb-2"
+        className="relative grid grid-cols-3 p-1 rounded-2xl bg-[#141526] border border-white/[0.07]"
         role="tablist"
       >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-xl bg-[#222340] border border-white/[0.09] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          style={{ transform: `translateX(${activeTabIndex * 100}%)` }}
+        />
+
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'transfer'}
           onClick={() => setActiveTab('transfer')}
-          className={tabClass('transfer')}
+          className={`relative z-10 h-10 px-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-colors duration-200 ${
+            activeTab === 'transfer'
+              ? 'text-white font-semibold'
+              : 'text-nyx-muted hover:text-white'
+          }`}
         >
-          <TransferIcon size={14} />
-          <span>{t.pix.tabTransfer}</span>
+          <TransferIcon size={14} className="shrink-0" />
+          <span className="truncate">{t.pix.tabTransfer}</span>
         </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'keys'}
-          onClick={() => setActiveTab('keys')}
-          className={tabClass('keys')}
-        >
-          <KeyIcon size={14} />
-          <span>{t.pix.tabKeys}</span>
-          {keys.length > 0 && (
-            <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-nyx-card border border-nyx-border text-nyx-text">
-              {keys.length}
-            </span>
-          )}
-        </button>
+
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'qr'}
           onClick={() => setActiveTab('qr')}
-          className={tabClass('qr')}
+          className={`relative z-10 h-10 px-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-colors duration-200 ${
+            activeTab === 'qr' ? 'text-white font-semibold' : 'text-nyx-muted hover:text-white'
+          }`}
         >
-          <QrCodeIcon size={14} />
-          <span>{t.pix.tabQr}</span>
+          <QrCodeIcon size={14} className="shrink-0" />
+          <span className="truncate">{t.pix.tabQr}</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'keys'}
+          onClick={() => setActiveTab('keys')}
+          className={`relative z-10 h-10 px-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-colors duration-200 ${
+            activeTab === 'keys' ? 'text-white font-semibold' : 'text-nyx-muted hover:text-white'
+          }`}
+        >
+          <KeyIcon size={14} className="shrink-0" />
+          <span className="truncate">{t.pix.tabKeys}</span>
+          {keys.length > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] leading-none bg-white/[0.08] text-nyx-text tabular-nums">
+              {keys.length}
+            </span>
+          )}
         </button>
       </div>
 
-      {/* TAB 1: TRANSFER VIA PIX */}
+      {/* TAB 1: SEND PIX */}
       {activeTab === 'transfer' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          <div className="p-5 rounded-xl bg-nyx-card border border-nyx-border flex flex-col gap-4">
-            <div>
-              <h3 className="text-sm font-semibold text-nyx-text">{t.pix.tabTransfer}</h3>
-              <p className="text-xs text-nyx-muted mt-0.5">{t.pix.recipientLookupHint}</p>
-            </div>
-
-            <div>
-              <label htmlFor="pix-dest-key" className="block text-xs text-nyx-muted mb-1.5">
-                {t.pix.keyValueLabel}
-              </label>
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
+        <div className="p-5 rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] flex flex-col gap-5">
+          {!recipient ? (
+            <form
+              onSubmit={event => {
+                event.preventDefault();
+                void resolveRecipient(searchKeyInput);
+              }}
+              noValidate
+              className="flex flex-col gap-4"
+            >
+              <div>
+                <label
+                  htmlFor="pix-dest-key"
+                  className="block text-base font-semibold text-white tracking-tight"
+                >
+                  {t.pix.recipientLookupHint}
+                </label>
+                <div className="relative mt-3">
                   <input
                     id="pix-dest-key"
                     type="text"
                     value={searchKeyInput}
-                    onChange={event => setSearchKeyInput(event.target.value)}
-                    onKeyDown={event => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault();
-                        void resolveRecipient(searchKeyInput);
-                      }
+                    onChange={event => {
+                      setSearchKeyInput(event.target.value);
+                      if (searchKeyError) setSearchKeyError(null);
                     }}
+                    aria-invalid={Boolean(searchKeyError)}
                     placeholder={t.pix.recipientKeyPlaceholder}
-                    className="w-full h-9 pl-3 pr-8 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text font-mono focus:border-nyx-highlight focus:outline-none"
+                    className={`w-full h-12 pl-4 pr-10 rounded-xl bg-[#111222] border text-sm text-white placeholder:text-nyx-muted/70 focus:outline-none transition ${
+                      searchKeyError
+                        ? 'border-rose-500/70 focus:border-rose-400'
+                        : 'border-white/[0.08] focus:border-nyx-highlight'
+                    }`}
                   />
                   {searchKeyInput && (
                     <button
                       type="button"
                       onClick={() => {
                         setSearchKeyInput('');
-                        setRecipient(null);
+                        setSearchKeyError(null);
                       }}
-                      className="absolute right-2.5 top-2.5 text-nyx-muted hover:text-nyx-text"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-nyx-muted hover:text-white transition"
                       aria-label={t.settings.close}
                     >
-                      <CloseIcon size={13} />
+                      <CloseIcon size={15} />
                     </button>
                   )}
+                </div>
+                <FieldError message={searchKeyError} />
+              </div>
+
+              <button
+                type="submit"
+                disabled={searchingRecipient}
+                className="w-full h-12 rounded-xl bg-nyx-primary hover:bg-nyx-primary-hover text-white text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50"
+              >
+                {searchingRecipient ? t.pix.searchingKey : t.pix.lookupButton}
+              </button>
+            </form>
+          ) : (
+            <form
+              onSubmit={handleExecutePixTransfer}
+              noValidate
+              className="flex flex-col gap-5 animate-in fade-in"
+            >
+              {/* Recipient Summary */}
+              <div className="flex items-start justify-between gap-3 pb-4 border-b border-white/[0.07]">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-full bg-nyx-primary/20 border border-nyx-highlight/25 flex items-center justify-center text-sm font-semibold text-nyx-highlight shrink-0">
+                    {recipient.recipientName.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-white truncate">
+                      {recipient.recipientName}
+                    </div>
+                    <div className="text-xs text-nyx-muted truncate mt-0.5">
+                      {recipient.bankName} · {recipient.documentMasked}
+                    </div>
+                    <div className="text-[11px] text-nyx-muted/80 font-mono mt-0.5">
+                      {t.pix.account} {recipient.accountNumberMasked}
+                    </div>
+                  </div>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => void resolveRecipient(searchKeyInput)}
-                  disabled={searchingRecipient || !searchKeyInput.trim()}
-                  className="h-9 px-4 rounded-lg bg-nyx-sidebar hover:bg-nyx-border border border-nyx-border text-xs font-medium text-nyx-text transition active:scale-95 disabled:opacity-50 flex items-center gap-1.5 shrink-0"
+                  onClick={() => {
+                    setRecipient(null);
+                    setTransferAmountError(null);
+                  }}
+                  className="p-1.5 rounded-lg text-nyx-muted hover:text-white hover:bg-white/[0.06] transition shrink-0"
+                  aria-label={t.settings.close}
                 >
-                  <SearchIcon size={14} />
-                  <span>{searchingRecipient ? t.pix.searchingKey : t.pix.lookupButton}</span>
+                  <CloseIcon size={16} />
                 </button>
               </div>
-            </div>
 
-            {recipient && (
-              <form
-                onSubmit={handleExecutePixTransfer}
-                noValidate
-                className="flex flex-col gap-4 animate-in fade-in"
-              >
-                <div className="p-4 rounded-xl bg-[#142328] border border-[#224840] flex flex-col gap-2.5 text-xs">
-                  <div className="flex items-center justify-between pb-1.5 border-b border-[#224840]/60">
-                    <span className="font-semibold text-[#4ade80] flex items-center gap-1.5">
-                      <CheckIcon size={14} />
-                      {t.pix.recipientPreview}
-                    </span>
-                    <span className="font-mono text-[10px] text-[#4ade80] uppercase">
-                      {t.pix.dictAuthenticated}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-                    <div>
-                      <span className="text-nyx-muted block">{t.pix.recipient}</span>
-                      <span className="text-nyx-text font-semibold text-xs">
-                        {recipient.recipientName}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-nyx-muted block">{t.pix.document}</span>
-                      <span className="text-nyx-text">{recipient.documentMasked}</span>
-                    </div>
-                    <div>
-                      <span className="text-nyx-muted block">{t.pix.bank}</span>
-                      <span className="text-nyx-text">{recipient.bankName}</span>
-                    </div>
-                    <div>
-                      <span className="text-nyx-muted block">{t.pix.account}</span>
-                      <span className="text-nyx-text">{recipient.accountNumberMasked}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="pix-amount" className="block text-xs text-nyx-muted mb-1">
-                    {t.pix.amountLabel}
-                  </label>
+              {/* Amount Input */}
+              <div>
+                <label
+                  htmlFor="pix-amount"
+                  className="block text-xs font-medium text-nyx-muted mb-2"
+                >
+                  {t.pix.amountLabel}
+                </label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-base font-medium text-nyx-muted select-none">
+                    R$
+                  </span>
                   <input
                     id="pix-amount"
                     type="text"
@@ -541,109 +580,285 @@ export function PixManager({
                       if (transferAmountError) setTransferAmountError(null);
                     }}
                     aria-invalid={Boolean(transferAmountError)}
-                    className={`w-full h-9 px-3 rounded-lg bg-nyx-sidebar border text-xs text-nyx-text font-mono tabular-nums focus:outline-none transition ${
+                    className={`w-full h-14 pl-12 pr-4 rounded-xl bg-[#111222] border text-2xl font-semibold text-white tabular-nums placeholder:text-nyx-muted/50 focus:outline-none transition ${
                       transferAmountError
                         ? 'border-rose-500/70 focus:border-rose-400'
-                        : 'border-nyx-border focus:border-nyx-highlight'
+                        : 'border-white/[0.08] focus:border-nyx-highlight'
                     }`}
                   />
-                  <FieldError message={transferAmountError} />
                 </div>
+                <FieldError message={transferAmountError} />
 
-                <div>
-                  <label htmlFor="pix-desc" className="block text-xs text-nyx-muted mb-1">
-                    {t.pix.descriptionLabel}
-                  </label>
-                  <input
-                    id="pix-desc"
-                    type="text"
-                    maxLength={140}
-                    value={transferDescription}
-                    placeholder={t.pix.transferDescriptionDefault}
-                    onChange={event => setTransferDescription(event.target.value)}
-                    className="w-full h-9 px-3 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text focus:border-nyx-highlight focus:outline-none"
-                  />
+                <div className="grid grid-cols-4 gap-2 mt-3">
+                  {QUICK_AMOUNTS.map(value => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => {
+                        setTransferAmount(value);
+                        if (transferAmountError) setTransferAmountError(null);
+                      }}
+                      className="h-9 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.07] text-xs font-medium text-nyx-text hover:text-white tabular-nums transition active:scale-95"
+                    >
+                      R$ {value}
+                    </button>
+                  ))}
                 </div>
+              </div>
 
-                <button
-                  type="submit"
-                  disabled={sending}
-                  className="w-full h-10 rounded-xl bg-nyx-primary hover:bg-nyx-primary-hover text-white text-xs font-semibold transition active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
+              {/* Optional Message */}
+              <div>
+                <label
+                  htmlFor="pix-desc"
+                  className="block text-xs font-medium text-nyx-muted mb-1.5"
                 >
-                  <PixIcon size={16} />
-                  <span>{sending ? t.pix.sending : t.pix.confirmAndSend}</span>
-                </button>
-              </form>
-            )}
+                  {t.pix.descriptionLabel}
+                </label>
+                <input
+                  id="pix-desc"
+                  type="text"
+                  maxLength={140}
+                  value={transferDescription}
+                  placeholder={t.pix.transferDescriptionDefault}
+                  onChange={event => setTransferDescription(event.target.value)}
+                  className="w-full h-11 px-3.5 rounded-xl bg-[#111222] border border-white/[0.08] text-sm text-white placeholder:text-nyx-muted/60 focus:border-nyx-highlight focus:outline-none transition"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={sending}
+                className="w-full h-12 rounded-xl bg-nyx-primary hover:bg-nyx-primary-hover text-white text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                <PixIcon size={16} />
+                <span>{sending ? t.pix.sending : t.pix.confirmAndSend}</span>
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: COPY & PASTE / QR */}
+      {activeTab === 'qr' && (
+        <div className="flex flex-col gap-4">
+          <div className="p-5 rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] flex flex-col gap-3.5">
+            <div>
+              <h2 className="text-sm font-semibold text-white">{t.pix.payQr}</h2>
+              <p className="text-xs text-nyx-muted mt-0.5">{t.pix.payQrHint}</p>
+            </div>
+
+            <label htmlFor="pix-paste-code" className="sr-only">
+              {t.pix.payQr}
+            </label>
+            <textarea
+              id="pix-paste-code"
+              rows={3}
+              value={pastedPayload}
+              onChange={event => setPastedPayload(event.target.value)}
+              placeholder={t.pix.payQrPlaceholder}
+              className="w-full p-3.5 rounded-xl bg-[#111222] border border-white/[0.08] text-xs text-white font-mono placeholder:font-sans placeholder:text-nyx-muted/60 focus:border-nyx-highlight focus:outline-none resize-none transition"
+            />
+
+            <button
+              type="button"
+              onClick={handlePayWithCode}
+              disabled={!pastedPayload.trim()}
+              className="w-full h-12 rounded-xl bg-nyx-primary hover:bg-nyx-primary-hover text-white text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50"
+            >
+              {t.pix.decodeAndProceed}
+            </button>
           </div>
 
-          <div className="p-5 rounded-xl bg-nyx-card border border-nyx-border flex flex-col gap-4 text-xs">
-            <h3 className="text-sm font-semibold text-nyx-text">{t.pix.rulesTitle}</h3>
-            <ul className="flex flex-col gap-2.5 text-nyx-muted leading-relaxed">
-              <li className="flex items-start gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-nyx-highlight mt-1.5 shrink-0" />
-                <span>
-                  <strong className="text-nyx-text">{t.pix.ruleImmediateTitle}</strong>:{' '}
-                  {t.pix.ruleImmediateDesc}
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-nyx-highlight mt-1.5 shrink-0" />
-                <span>
-                  <strong className="text-nyx-text">{t.pix.ruleDictTitle}</strong>:{' '}
-                  {t.pix.ruleDictDesc}
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-nyx-highlight mt-1.5 shrink-0" />
-                <span>
-                  <strong className="text-nyx-text">{t.pix.ruleIdempotencyTitle}</strong>:{' '}
-                  {t.pix.ruleIdempotencyDesc}
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-nyx-highlight mt-1.5 shrink-0" />
-                <span>{t.pix.brlOnlyNotice}</span>
-              </li>
-            </ul>
+          <div className="p-5 rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] flex flex-col gap-3.5">
+            <div>
+              <h2 className="text-sm font-semibold text-white">{t.pix.generateQr}</h2>
+              <p className="text-xs text-nyx-muted mt-0.5">{t.pix.generateQrHint}</p>
+            </div>
+
+            <form onSubmit={handleGenerateQr} noValidate className="flex flex-col gap-3">
+              <div>
+                <label
+                  htmlFor="qr-amount"
+                  className="block text-xs font-medium text-nyx-muted mb-1.5"
+                >
+                  {t.pix.receiveAmountLabel}
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-nyx-muted select-none">
+                    R$
+                  </span>
+                  <input
+                    id="qr-amount"
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    value={qrAmount}
+                    onChange={event => setQrAmount(event.target.value)}
+                    className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#111222] border border-white/[0.08] text-sm text-white tabular-nums placeholder:text-nyx-muted/60 focus:border-nyx-highlight focus:outline-none transition"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full h-11 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] text-white text-xs font-semibold transition active:scale-[0.98] flex items-center justify-center gap-2"
+              >
+                <QrCodeIcon size={15} />
+                <span>{t.pix.generateQrButton}</span>
+              </button>
+            </form>
+
+            {generatedPayload && (
+              <div className="pt-3 border-t border-white/[0.07] flex flex-col gap-3 animate-in fade-in">
+                <span className="text-xs font-medium text-nyx-muted">{t.pix.copyPastePayload}</span>
+                <div className="p-3 rounded-xl bg-[#111222] border border-white/[0.08] font-mono text-[11px] text-nyx-text break-all">
+                  {hideSensitiveData ? '••••••••••••••••••••••••••••••••' : generatedPayload}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyToClipboard(generatedPayload, 'payload')}
+                  className="w-full h-11 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] text-xs font-semibold text-white transition active:scale-[0.98] flex items-center justify-center gap-2"
+                >
+                  {copiedKey === 'payload' ? (
+                    <>
+                      <CheckIcon size={14} className="text-emerald-400" />
+                      <span className="text-emerald-400">{t.pix.copied}</span>
+                    </>
+                  ) : (
+                    <>
+                      <CopyIcon size={14} />
+                      <span>{t.pix.copyCode}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* TAB 2: MY PIX KEYS */}
+      {/* TAB 3: MY PIX KEYS */}
       {activeTab === 'keys' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          <div className="p-5 rounded-xl bg-nyx-card border border-nyx-border flex flex-col gap-4">
+        <div className="flex flex-col gap-4">
+          {/* Existing Keys List First (Mobile-First) */}
+          <div className="p-5 rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] flex flex-col gap-3">
+            <h2 className="text-sm font-semibold text-white">{t.pix.myKeys}</h2>
+
+            {loadingKeys ? (
+              <div className="flex flex-col gap-2.5 animate-pulse">
+                {[1, 2].map(placeholder => (
+                  <div
+                    key={placeholder}
+                    className="h-14 rounded-xl bg-white/[0.04] border border-white/[0.06]"
+                  />
+                ))}
+              </div>
+            ) : keys.length === 0 ? (
+              <p className="py-6 text-center text-xs text-nyx-muted">{t.pix.noKeys}</p>
+            ) : (
+              <ul className="divide-y divide-white/[0.06]">
+                {keys.map(key => (
+                  <li
+                    key={key.id}
+                    className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-medium text-nyx-highlight shrink-0">
+                          {keyTypeLabel(key.keyType)}
+                        </span>
+                        <span className="text-xs font-mono text-white truncate">
+                          {hideSensitiveData ? '••••••••••••' : key.keyValue}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-nyx-muted mt-0.5">
+                        {key.status === 'pending_verification' ? (
+                          <button
+                            type="button"
+                            className="text-amber-300 hover:underline"
+                            onClick={() => setPendingVerification({ keyId: key.id })}
+                          >
+                            {t.pix.keyPending}
+                          </button>
+                        ) : (
+                          t.pix.registeredAt(new Date(key.createdAt).toLocaleDateString())
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(key.keyValue, key.id)}
+                        className="w-9 h-9 rounded-xl flex items-center justify-center text-nyx-muted hover:text-white hover:bg-white/[0.06] transition"
+                        title={copiedKey === key.id ? t.pix.copied : t.pix.copyCode}
+                        aria-label={t.pix.copyCode}
+                      >
+                        {copiedKey === key.id ? (
+                          <CheckIcon size={15} className="text-emerald-400" />
+                        ) : (
+                          <CopyIcon size={15} />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteKey(key.id)}
+                        className="w-9 h-9 rounded-xl flex items-center justify-center text-nyx-muted hover:text-rose-400 hover:bg-rose-500/10 transition"
+                        title={t.pix.removeKeyTooltip}
+                        aria-label={t.pix.removeKeyTooltip}
+                      >
+                        <CloseIcon size={15} />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Register New Key */}
+          <div className="p-5 rounded-2xl bg-gradient-to-b from-[#16172e]/90 to-[#101122]/95 border border-white/[0.08] flex flex-col gap-4">
             <div>
-              <h3 className="text-sm font-semibold text-nyx-text">{t.pix.registerKey}</h3>
+              <h2 className="text-sm font-semibold text-white">{t.pix.registerKey}</h2>
               <p className="text-xs text-nyx-muted mt-0.5">{t.pix.registerKeyHint}</p>
-              <p className="text-[11px] text-nyx-muted mt-1.5">{t.pix.ownershipHint}</p>
             </div>
 
-            <form onSubmit={handleRegisterKey} noValidate className="flex flex-col gap-3">
-              <div>
-                <label htmlFor="pix-type" className="block text-xs text-nyx-muted mb-1">
-                  {t.pix.keyTypeLabel}
-                </label>
-                <select
-                  id="pix-type"
-                  value={newKeyType}
-                  onChange={event => {
-                    setNewKeyType(event.target.value as PixKeyType);
-                    if (keyValueError) setKeyValueError(null);
-                  }}
-                  className="w-full h-9 px-2.5 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text focus:border-nyx-highlight focus:outline-none"
-                >
-                  <option value="cpf">{t.pix.keyTypeCpf}</option>
-                  <option value="email">{t.pix.keyTypeEmail}</option>
-                  <option value="phone">{t.pix.keyTypePhone}</option>
-                  <option value="random">{t.pix.keyTypeRandom}</option>
-                </select>
+            <form onSubmit={handleRegisterKey} noValidate className="flex flex-col gap-3.5">
+              <div
+                className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+                role="radiogroup"
+                aria-label={t.pix.keyTypeLabel}
+              >
+                {keyTypeOptions.map(option => {
+                  const selected = newKeyType === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => {
+                        setNewKeyType(option.value);
+                        if (keyValueError) setKeyValueError(null);
+                      }}
+                      className={`h-10 px-3 rounded-xl text-xs font-medium border transition active:scale-[0.98] ${
+                        selected
+                          ? 'bg-nyx-highlight/15 border-nyx-highlight/50 text-white font-semibold'
+                          : 'bg-[#111222] border-white/[0.07] text-nyx-muted hover:text-white hover:border-white/[0.15]'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
               </div>
 
               {newKeyType !== 'random' && (
                 <div>
-                  <label htmlFor="pix-val" className="block text-xs text-nyx-muted mb-1">
+                  <label
+                    htmlFor="pix-val"
+                    className="block text-xs font-medium text-nyx-muted mb-1.5"
+                  >
                     {t.pix.keyValueLabel}
                   </label>
                   <input
@@ -662,22 +877,24 @@ export function PixManager({
                           ? 'voce@exemplo.com'
                           : '+5511999999999'
                     }
-                    className={`w-full h-9 px-3 rounded-lg bg-nyx-sidebar border text-xs text-nyx-text font-mono focus:outline-none transition ${
+                    className={`w-full h-12 px-4 rounded-xl bg-[#111222] border text-sm text-white font-mono placeholder:text-nyx-muted/60 focus:outline-none transition ${
                       keyValueError
                         ? 'border-rose-500/70 focus:border-rose-400'
-                        : 'border-nyx-border focus:border-nyx-highlight'
+                        : 'border-white/[0.08] focus:border-nyx-highlight'
                     }`}
                   />
                   <FieldError message={keyValueError} />
                 </div>
               )}
 
+              <p className="text-[11px] text-nyx-muted leading-relaxed">{t.pix.ownershipHint}</p>
+
               <button
                 type="submit"
                 disabled={registering}
-                className="mt-2 h-9 px-4 rounded-lg bg-nyx-primary hover:bg-nyx-primary-hover text-white text-xs font-medium transition active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full h-12 rounded-xl bg-nyx-primary hover:bg-nyx-primary-hover text-white text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
               >
-                <PlusIcon size={14} />
+                <PlusIcon size={16} />
                 <span>{registering ? t.pix.registering : t.pix.registerButton}</span>
               </button>
             </form>
@@ -686,13 +903,13 @@ export function PixManager({
               <form
                 onSubmit={handleVerifyKey}
                 noValidate
-                className="p-4 rounded-xl bg-nyx-sidebar/80 border border-nyx-highlight/30 flex flex-col gap-3"
+                className="pt-4 border-t border-white/[0.08] flex flex-col gap-3"
               >
                 <div>
-                  <h4 className="text-xs font-semibold text-nyx-text">{t.pix.verificationTitle}</h4>
-                  <p className="text-[11px] text-nyx-muted mt-0.5">{t.pix.verificationHint}</p>
+                  <h3 className="text-xs font-semibold text-white">{t.pix.verificationTitle}</h3>
+                  <p className="text-xs text-nyx-muted mt-0.5">{t.pix.verificationHint}</p>
                   {pendingVerification.demoCode && (
-                    <p className="text-[11px] text-amber-300 mt-1.5">
+                    <p className="text-xs text-amber-300 mt-1.5">
                       {t.pix.demoVerificationCode(pendingVerification.demoCode)}
                     </p>
                   )}
@@ -713,10 +930,10 @@ export function PixManager({
                     }}
                     aria-invalid={Boolean(verificationError)}
                     placeholder={t.pix.verificationCodeLabel}
-                    className={`w-full h-9 px-3 rounded-lg bg-nyx-card border text-xs text-nyx-text font-mono tracking-widest focus:outline-none transition ${
+                    className={`w-full h-12 px-4 rounded-xl bg-[#111222] border text-sm text-white font-mono tracking-widest focus:outline-none transition ${
                       verificationError
                         ? 'border-rose-500/70 focus:border-rose-400'
-                        : 'border-nyx-border focus:border-nyx-highlight'
+                        : 'border-white/[0.08] focus:border-nyx-highlight'
                     }`}
                   />
                   <FieldError message={verificationError} />
@@ -724,189 +941,12 @@ export function PixManager({
                 <button
                   type="submit"
                   disabled={verifying || verificationCode.length !== 6}
-                  className="h-9 px-4 rounded-lg bg-nyx-primary hover:bg-nyx-primary-hover text-white text-xs font-medium transition disabled:opacity-50"
+                  className="w-full h-11 rounded-xl bg-nyx-primary hover:bg-nyx-primary-hover text-white text-sm font-semibold transition disabled:opacity-50"
                 >
                   {verifying ? t.pix.verifying : t.pix.verifyButton}
                 </button>
               </form>
             )}
-          </div>
-
-          <div className="p-5 rounded-xl bg-nyx-card border border-nyx-border flex flex-col gap-3">
-            <h3 className="text-sm font-semibold text-nyx-text">{t.pix.myKeys}</h3>
-
-            {loadingKeys ? (
-              <div className="flex flex-col gap-2 animate-pulse">
-                {[1, 2].map(placeholder => (
-                  <div
-                    key={placeholder}
-                    className="h-14 rounded-xl bg-nyx-sidebar border border-nyx-border"
-                  />
-                ))}
-              </div>
-            ) : keys.length === 0 ? (
-              <div className="p-8 text-center text-xs text-nyx-muted flex flex-col items-center justify-center gap-2">
-                <KeyIcon size={20} className="text-nyx-muted opacity-50" />
-                <span>{t.pix.noKeys}</span>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2.5">
-                {keys.map(key => (
-                  <div
-                    key={key.id}
-                    className="p-3.5 rounded-xl bg-nyx-sidebar/80 border border-nyx-border flex items-center justify-between gap-3 hover:border-nyx-highlight/30 transition"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-nyx-card border border-nyx-border flex items-center justify-center shrink-0 text-nyx-highlight">
-                        <KeyIcon size={15} />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-mono uppercase px-1.5 py-0.2 rounded bg-nyx-card border border-nyx-border text-nyx-muted">
-                            {key.keyType}
-                          </span>
-                          <span className="text-xs font-mono font-medium text-nyx-text truncate">
-                            {hideSensitiveData ? '••••••••••••' : key.keyValue}
-                          </span>
-                        </div>
-                        <div className="text-[10px] text-nyx-muted mt-0.5 font-mono">
-                          {key.status === 'pending_verification' ? (
-                            <button
-                              type="button"
-                              className="text-amber-300 hover:underline"
-                              onClick={() => setPendingVerification({ keyId: key.id })}
-                            >
-                              {t.pix.keyPending}
-                            </button>
-                          ) : (
-                            t.pix.registeredAt(new Date(key.createdAt).toLocaleDateString())
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => copyToClipboard(key.keyValue, key.id)}
-                        className="p-1.5 rounded-lg text-nyx-muted hover:text-nyx-text hover:bg-nyx-card transition"
-                        title={copiedKey === key.id ? t.pix.copied : t.pix.copyCode}
-                        aria-label={t.pix.copyCode}
-                      >
-                        {copiedKey === key.id ? (
-                          <CheckIcon size={14} className="text-emerald-400" />
-                        ) : (
-                          <CopyIcon size={14} />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteKey(key.id)}
-                        className="p-1.5 rounded-lg text-nyx-muted hover:text-rose-400 hover:bg-rose-500/10 transition"
-                        title={t.pix.removeKeyTooltip}
-                        aria-label={t.pix.removeKeyTooltip}
-                      >
-                        <CloseIcon size={14} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: PIX COPIA E COLA / QR CODE */}
-      {activeTab === 'qr' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          <div className="p-5 rounded-xl bg-nyx-card border border-nyx-border flex flex-col gap-4">
-            <div>
-              <h3 className="text-sm font-semibold text-nyx-text">{t.pix.generateQr}</h3>
-              <p className="text-xs text-nyx-muted mt-0.5">{t.pix.generateQrHint}</p>
-            </div>
-
-            <form onSubmit={handleGenerateQr} noValidate className="flex flex-col gap-3">
-              <div>
-                <label htmlFor="qr-amount" className="block text-xs text-nyx-muted mb-1">
-                  {t.pix.receiveAmountLabel}
-                </label>
-                <input
-                  id="qr-amount"
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="0,00"
-                  value={qrAmount}
-                  onChange={event => setQrAmount(event.target.value)}
-                  className="w-full h-9 px-3 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text font-mono tabular-nums focus:border-nyx-highlight focus:outline-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="h-9 px-4 rounded-lg bg-nyx-primary hover:bg-nyx-primary-hover text-white text-xs font-medium transition active:scale-95 flex items-center justify-center gap-2"
-              >
-                <QrCodeIcon size={15} />
-                <span>{t.pix.generateQrButton}</span>
-              </button>
-            </form>
-
-            {generatedPayload && (
-              <div className="p-4 rounded-xl bg-nyx-sidebar border border-nyx-border flex flex-col gap-2.5 animate-in fade-in">
-                <span className="text-xs font-semibold text-nyx-text">
-                  {t.pix.copyPastePayload}
-                </span>
-                <div className="p-2.5 rounded-lg bg-nyx-card border border-nyx-border font-mono text-[11px] text-nyx-muted break-all">
-                  {hideSensitiveData ? '••••••••••••••••••••••••••••••••' : generatedPayload}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => copyToClipboard(generatedPayload, 'payload')}
-                  className="self-end px-3 py-1.5 rounded-lg bg-nyx-card hover:bg-nyx-border border border-nyx-border text-xs font-medium text-nyx-text transition active:scale-95 flex items-center gap-1.5"
-                >
-                  {copiedKey === 'payload' ? (
-                    <>
-                      <CheckIcon size={13} className="text-emerald-400" />
-                      <span className="text-emerald-400">{t.pix.copied}</span>
-                    </>
-                  ) : (
-                    <>
-                      <CopyIcon size={13} />
-                      <span>{t.pix.copyCode}</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="p-5 rounded-xl bg-nyx-card border border-nyx-border flex flex-col gap-4">
-            <div>
-              <h3 className="text-sm font-semibold text-nyx-text">{t.pix.payQr}</h3>
-              <p className="text-xs text-nyx-muted mt-0.5">{t.pix.payQrHint}</p>
-            </div>
-
-            <label htmlFor="pix-paste-code" className="sr-only">
-              {t.pix.payQr}
-            </label>
-            <textarea
-              id="pix-paste-code"
-              rows={4}
-              value={pastedPayload}
-              onChange={event => setPastedPayload(event.target.value)}
-              placeholder={t.pix.payQrPlaceholder}
-              className="w-full p-3 rounded-lg bg-nyx-sidebar border border-nyx-border text-xs text-nyx-text font-mono focus:border-nyx-highlight focus:outline-none resize-none"
-            />
-
-            <button
-              type="button"
-              onClick={handlePayWithCode}
-              disabled={!pastedPayload.trim()}
-              className="h-9 px-4 rounded-lg bg-nyx-sidebar hover:bg-nyx-border border border-nyx-border text-xs font-medium text-nyx-text transition active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50"
-            >
-              <QrCodeIcon size={15} />
-              <span>{t.pix.decodeAndProceed}</span>
-            </button>
           </div>
         </div>
       )}
