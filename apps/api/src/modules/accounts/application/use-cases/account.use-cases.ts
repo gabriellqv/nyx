@@ -8,7 +8,9 @@ import {
 import { randomUUID } from 'node:crypto';
 import type {
   CreateAccountRequest,
+  AccountLookupResponse,
   AccountResponse,
+  AccountType,
   DepositRequest,
   LedgerReconciliationResponse,
   UserProfile,
@@ -414,6 +416,56 @@ export class ReconcileAccountUseCase {
       totalDebits: totalDebits.toString(),
       totalCredits: totalCredits.toString(),
       discrepancy: discrepancy.toString(),
+    };
+  }
+}
+
+function maskDocumentNumber(documentNumber: string): string {
+  const digits = documentNumber.replace(/\D/g, '');
+  if (digits.length === 11) {
+    return `***.${digits.slice(3, 6)}.${digits.slice(6, 9)}-**`;
+  }
+  return `${documentNumber.slice(0, 3)}***${documentNumber.slice(-2)}`;
+}
+
+@Injectable()
+export class LookupAccountUseCase {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async execute(accountNumber: string): Promise<AccountLookupResponse> {
+    const normalized = accountNumber.trim();
+    if (!normalized) {
+      throw new BadRequestException('Account number is required');
+    }
+
+    const account = await this.prisma.account.findUnique({
+      where: { accountNumber: normalized },
+      select: {
+        id: true,
+        accountNumber: true,
+        currency: true,
+        type: true,
+        status: true,
+        customer: {
+          select: {
+            name: true,
+            documentNumber: true,
+          },
+        },
+      },
+    });
+
+    if (!account || account.status !== 'active' || account.type === 'internal') {
+      throw new NotFoundException(`Account "${normalized}" was not found`);
+    }
+
+    return {
+      id: account.id,
+      accountNumber: account.accountNumber,
+      currency: account.currency,
+      type: account.type as AccountType,
+      recipientName: account.customer.name.trim(),
+      documentMasked: maskDocumentNumber(account.customer.documentNumber),
     };
   }
 }

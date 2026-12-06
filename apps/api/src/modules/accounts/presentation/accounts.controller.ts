@@ -16,6 +16,7 @@ import {
   depositRequestSchema,
   type CreateAccountRequest,
   type DepositRequest,
+  type AccountLookupResponse,
   type AccountResponse,
   type AccountPageResponse,
   type LedgerReconciliationResponse,
@@ -27,6 +28,7 @@ import {
   CreateAccountUseCase,
   GetAccountUseCase,
   ListAccountsUseCase,
+  LookupAccountUseCase,
   DepositFundsUseCase,
   ReconcileAccountUseCase,
 } from '../application/use-cases/account.use-cases';
@@ -40,6 +42,7 @@ export class AccountsController {
     private readonly createAccountUseCase: CreateAccountUseCase,
     private readonly getAccountUseCase: GetAccountUseCase,
     private readonly listAccountsUseCase: ListAccountsUseCase,
+    private readonly lookupAccountUseCase: LookupAccountUseCase,
     private readonly depositFundsUseCase: DepositFundsUseCase,
     private readonly reconcileAccountUseCase: ReconcileAccountUseCase,
     private readonly getAccountStatementUseCase: GetAccountStatementUseCase,
@@ -76,6 +79,15 @@ export class AccountsController {
       throw new BadRequestException(pagination.error.format());
     }
     return this.listAccountsUseCase.execute(user, customerId, pagination.data);
+  }
+
+  @Get('lookup')
+  @Roles('user', 'admin')
+  async lookup(@Query('accountNumber') accountNumber?: string): Promise<AccountLookupResponse> {
+    if (!accountNumber?.trim()) {
+      throw new BadRequestException('Query parameter "accountNumber" is required');
+    }
+    return this.lookupAccountUseCase.execute(accountNumber);
   }
 
   @Get(':id')

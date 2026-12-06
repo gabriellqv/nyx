@@ -241,6 +241,14 @@ export interface TranslationDictionary {
     feeFree: string;
     atomicInvariantNotice: string;
     sameAccountError: string;
+    ownAccountsTab: string;
+    otherCustomerTab: string;
+    destinationAccountNumberLabel: string;
+    destinationAccountNumberPlaceholder: string;
+    lookupAccountButton: string;
+    searchingAccount: string;
+    accountNotFound: string;
+    currencyMismatchError: (sourceCurrency: string, destCurrency: string) => string;
   };
   reconciliation: {
     title: string;

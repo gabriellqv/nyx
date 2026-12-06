@@ -5,6 +5,7 @@ import {
   CreateAccountUseCase,
   GetAccountUseCase,
   ListAccountsUseCase,
+  LookupAccountUseCase,
   DepositFundsUseCase,
   ReconcileAccountUseCase,
 } from './application/use-cases/account.use-cases';
@@ -24,6 +25,7 @@ import { LedgerModule } from '../ledger/ledger.module';
     CreateAccountUseCase,
     GetAccountUseCase,
     ListAccountsUseCase,
+    LookupAccountUseCase,
     DepositFundsUseCase,
     ReconcileAccountUseCase,
     GetAccountStatementUseCase,

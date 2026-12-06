@@ -52,6 +52,20 @@ export const accountPageResponseSchema = cursorPageResponseSchema(accountRespons
 export type AccountPageResponse = z.infer<typeof accountPageResponseSchema>;
 
 /**
+ * Public recipient preview returned when looking up another customer's account by number.
+ * Never exposes balances or internal ledger metadata.
+ */
+export const accountLookupResponseSchema = z.object({
+  id: z.string().uuid(),
+  accountNumber: z.string(),
+  currency: z.string().length(3),
+  type: accountTypeSchema,
+  recipientName: z.string(),
+  documentMasked: z.string(),
+});
+export type AccountLookupResponse = z.infer<typeof accountLookupResponseSchema>;
+
+/**
  * Contract schema for loading initial funds or manual balance adjustments.
  */
 export const depositRequestSchema = z.object({

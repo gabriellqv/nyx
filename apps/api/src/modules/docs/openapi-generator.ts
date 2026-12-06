@@ -10,6 +10,7 @@ import {
   customerResponseSchema,
   createAccountSchema,
   accountResponseSchema,
+  accountLookupResponseSchema,
   accountPageResponseSchema,
   depositRequestSchema,
   ledgerReconciliationResponseSchema,
@@ -447,6 +448,29 @@ export function buildOpenApiDocument(): ReturnType<OpenApiGeneratorV3['generateD
       200: {
         description: 'Paginated accounts list',
         content: { 'application/json': { schema: accountPageResponseSchema } },
+      },
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/accounts/lookup',
+    summary: 'Lookup an active recipient account by account number',
+    security: [{ [bearerAuth.name]: [] }],
+    tags: ['Accounts'],
+    request: {
+      query: z.object({
+        accountNumber: z.string().min(1),
+      }),
+    },
+    responses: {
+      200: {
+        description: 'Recipient account preview',
+        content: { 'application/json': { schema: accountLookupResponseSchema } },
+      },
+      404: {
+        description: 'Account not found',
+        content: { 'application/json': { schema: errorResponseSchema } },
       },
     },
   });
